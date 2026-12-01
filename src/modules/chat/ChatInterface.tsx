@@ -31,7 +31,7 @@ import {
 import ChatMessagesPane from '@/modules/chat/transcript/ChatMessagesPane';
 import SimpleLanding from '@/modules/chat/SimpleLanding';
 import PengBackground from '@/modules/chat/PengBackground';
-import ChatSessionRail from '@/modules/chat/ChatSessionRail';
+import ChatMessageRail from '@/modules/chat/ChatMessageRail';
 import ChatComposer from '@/modules/chat/composer/ChatComposer';
 import CommandResultModal from '@/modules/chat/modals/CommandResultModal';
 
@@ -125,6 +125,7 @@ function ChatInterface({
     visibleMessageCount,
     visibleMessages,
     loadEarlierMessages,
+    loadOlderMessages,
     revealMessage,
     loadAllMessages,
     loadFullTranscript,
@@ -153,6 +154,34 @@ function ChatInterface({
     lastSeqRef,
     sessionStore,
   });
+
+  // 右侧消息导航条需要几轮用户消息才有意义：打开会话时按需往前拉历史，
+  // 每 900ms 拉一页（每页 20 条），凑够两轮或者历史翻完就停。
+  const rail_seed_at_ref = useRef(0);
+  useEffect(() => {
+    if (!selectedSession?.id || isLoadingSessionMessages || isLoadingMoreMessages) return undefined;
+    const user_count = chatMessages.filter((message) => message.type === 'user').length;
+    if (user_count >= 6 || !hasMoreMessages) return undefined;
+    const container = scrollContainerRef.current;
+    if (!container) return undefined;
+
+    //  throttle：距离上次拉取不足 900ms 就等到点再拉，避免 effect 因为没到点
+    //  而直接返回、之后再也没有东西触发它
+    const wait_ms = Math.max(60, 900 - (Date.now() - rail_seed_at_ref.current));
+    const timer = window.setTimeout(() => {
+      rail_seed_at_ref.current = Date.now();
+      void loadOlderMessages(container);
+    }, wait_ms);
+    return () => window.clearTimeout(timer);
+  }, [
+    chatMessages,
+    hasMoreMessages,
+    isLoadingMoreMessages,
+    isLoadingSessionMessages,
+    loadOlderMessages,
+    selectedSession?.id,
+    scrollContainerRef,
+  ]);
 
   const {
     provider,
@@ -518,10 +547,20 @@ function ChatInterface({
       <div className="relative flex h-full min-h-0 flex-col">
         <PengBackground className="pointer-events-none absolute inset-0 z-0 opacity-40" />
         <div className="relative z-10 flex h-full min-h-0 flex-col">
-        <ChatSessionRail
-          sessions={selectedProject.sessions ?? []}
-          current_session_id={selectedSession?.id ?? null}
-          on_navigate={(session_id) => onNavigateToSession?.(session_id)}
+        <ChatMessageRail
+          messages={chatMessages}
+          scroll_container_ref={scrollContainerRef}
+          has_more={hasMoreMessages}
+          on_load_more={loadEarlierMessages}
+          on_jump={(anchor, message) => {
+            const element = document.getElementById(`chat-anchor-${anchor}`);
+            if (element) {
+              element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            } else {
+              // 还没渲染出来的更早消息，交给 revealMessage 先扩大窗口
+              revealMessage(message);
+            }
+          }}
         />
         <MarkdownWorkspaceContext.Provider value={markdownWorkspaceValue}>
           <TranscriptSessionContext.Provider value={transcriptSessionValue}>

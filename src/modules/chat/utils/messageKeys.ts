@@ -36,3 +36,9 @@ export const getIntrinsicMessageKey = (message: ChatMessage): string | null => {
   const toolName = typeof message.toolName === 'string' ? message.toolName : '';
   return `message-${message.type}-${timestamp}-${toolName}-${contentPreview}`;
 };
+
+/** 消息的 DOM 锚点：取内在键并转义，供导航条与消息行共用。 */
+export const getMessageAnchor = (message: ChatMessage): string | null => {
+  const key = getIntrinsicMessageKey(message);
+  return key ? encodeURIComponent(key) : null;
+};

@@ -1180,6 +1180,7 @@ export function useChatSessionState({
     visibleMessageCount,
     visibleMessages,
     loadEarlierMessages,
+    loadOlderMessages,
     revealMessage,
     loadAllMessages,
     loadFullTranscript,
