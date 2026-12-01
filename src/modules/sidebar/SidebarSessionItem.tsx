@@ -3,12 +3,13 @@ import type { KeyboardEvent } from 'react';
 import { Archive, Check, CheckSquare, Edit2, GitBranch, Loader2, MoreHorizontal, Square, Trash2, X } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
-import { Badge, Dialog, DialogContent, DialogTitle, LLMProviderLogo, Tooltip, buttonVariants } from '@/shared/ui';
+import { Badge, Dialog, DialogContent, DialogTitle, MarqueeText, Tooltip, buttonVariants } from '@/shared/ui';
 import { cn } from '@/shared/utils';
 import type { LLMProvider, Project, ProjectSession, SessionWithProvider } from '@/shared/types';
 import { useSessionForkingProviders } from '@/shared/hooks/useProviderCapabilities';
 import { PROVIDER_LABELS, createSessionViewModel, formatCompactAge } from '@/modules/sidebar/utils/sidebarProjectFormatting';
 import { useCompactSidebar } from '@/modules/sidebar/hooks/useCompactSidebar';
+import { useUiMode } from '@/shared/uiMode';
 import { useProviderSessionIdCopy } from '@/modules/sidebar/hooks/useProviderSessionIdCopy';
 import SessionOptions from '@/modules/sidebar/SessionOptions';
 import SessionPinButton from '@/modules/sidebar/SessionPinButton';
@@ -74,6 +75,9 @@ function SidebarSessionItem({
   t,
 }: SidebarSessionItemProps) {
   const isCompact = useCompactSidebar();
+  // 正常模式只显示标题；专业模式保留时间、消息数等细节
+  const { ui_mode } = useUiMode();
+  const detailed = ui_mode === 'professional';
   const pins = useSessionPins();
   const sessionView = createSessionViewModel(session, currentTime, t);
   const isSelected = selectedSession?.id === session.id;
@@ -206,22 +210,11 @@ function SidebarSessionItem({
         >
           <div className={cn('flex items-center', treeRow ? 'gap-1.5' : 'gap-2')}>
             {selectionIcon}
-            <div
-              className={cn(
-                'w-5 h-5 rounded-md flex items-center justify-center flex-shrink-0',
-                isSelected ? 'bg-primary/10' : 'bg-muted/50',
-              )}
-            >
-              <LLMProviderLogo provider={session.__provider} className="h-3 w-3" />
-            </div>
 
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
-                <div
-                  className="min-w-0 flex-1 truncate text-sm font-normal text-foreground"
-                  title={sessionView.sessionName}
-                >
-                  {sessionView.sessionName}
+                <div className="min-w-0 flex-1" title={sessionView.sessionName}>
+                  <MarqueeText text={sessionView.sessionName} className="text-sm font-normal text-foreground" />
                 </div>
                 {isProcessing ? (
                   <span className="ml-auto flex-shrink-0">
@@ -231,12 +224,12 @@ function SidebarSessionItem({
                       </span>
                     </Tooltip>
                   </span>
-                ) : !treeRow && compactSessionAge && (
+                ) : detailed && !treeRow && compactSessionAge && (
                   <span className="ml-auto flex-shrink-0 text-[11px] text-muted-foreground">{compactSessionAge}</span>
                 )}
               </div>
               <div className="mt-0.5 flex items-center">
-                {sessionView.messageCount > 0 && (
+                {detailed && sessionView.messageCount > 0 && (
                   <Badge variant="secondary" className="px-1 py-0 text-xs">
                     {sessionView.messageCount}
                   </Badge>
@@ -278,9 +271,6 @@ function SidebarSessionItem({
             <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-muted-foreground/30" aria-hidden="true" />
 
             <div className="mb-4 flex items-center gap-3 px-1">
-              <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-xl bg-muted">
-                <LLMProviderLogo provider={session.__provider} className="h-5 w-5" />
-              </div>
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium text-foreground" title={sessionView.sessionName}>
                   {sessionView.sessionName}
@@ -474,18 +464,10 @@ function SidebarSessionItem({
         >
           <div className={cn('flex w-full min-w-0 items-center', treeRow ? 'gap-1.5' : 'gap-2')}>
             {selectionIcon}
-            <div
-              className={cn(
-                'flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-md',
-                isSelected ? 'bg-primary/10' : 'bg-muted/50',
-              )}
-            >
-              <LLMProviderLogo provider={session.__provider} className="h-3 w-3" />
-            </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
                 <div
-                  className="min-w-0 flex-1 truncate text-sm font-normal text-foreground"
+                  className="min-w-0 flex-1 text-sm font-normal text-foreground"
                   title={sessionView.sessionName}
                   onDoubleClick={(event) => {
                     if (isSelecting || isEditing || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -494,7 +476,7 @@ function SidebarSessionItem({
                     onStartEditingSession(project.projectId, session.id, sessionView.sessionName);
                   }}
                 >
-                  {sessionView.sessionName}
+                  <MarqueeText text={sessionView.sessionName} />
                 </div>
                 {isProcessing ? (
                   <span
@@ -509,7 +491,7 @@ function SidebarSessionItem({
                       </span>
                     </Tooltip>
                   </span>
-                ) : compactSessionAge && (
+                ) : detailed && compactSessionAge && (
                   <span
                     className={cn(
                       'ml-auto flex-shrink-0 text-[11px] text-muted-foreground transition-opacity duration-200',
@@ -521,7 +503,7 @@ function SidebarSessionItem({
                 )}
               </div>
               <div className="mt-0.5 flex items-center">
-                {sessionView.messageCount > 0 && <Badge variant="secondary" className="px-1 py-0 text-xs">{sessionView.messageCount}</Badge>}
+                {detailed && sessionView.messageCount > 0 && <Badge variant="secondary" className="px-1 py-0 text-xs">{sessionView.messageCount}</Badge>}
               </div>
             </div>
           </div>

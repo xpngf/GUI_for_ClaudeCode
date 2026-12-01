@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 
 import { is_provider_enabled } from '@/shared/enabledProviders';
-import { Badge, Button, Input, LLMProviderLogo } from '@/shared/ui';
+import { Badge, Button, Input } from '@/shared/ui';
 import type {
   CustomProviderModelInput,
   LLMProvider,
@@ -276,7 +276,6 @@ export default function ModelLibraryPanel({
                   : 'text-muted-foreground hover:bg-background/60 hover:text-foreground'
               }`}
             >
-              <LLMProviderLogo provider={provider.id} className="h-4 w-4" />
               {provider.label}
             </button>
           );

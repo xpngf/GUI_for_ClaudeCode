@@ -1,7 +1,6 @@
 import { Check } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
-import { LLMProviderLogo } from '@/shared/ui';
 import type { LLMProvider, ProviderAuthStatus } from '@/shared/types';
 
 type AgentConnectionCardProps = {
@@ -38,7 +37,6 @@ export default function AgentConnectionCard({
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <div className={`flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full ${iconContainerClassName}`}>
-            <LLMProviderLogo provider={provider} className="h-5 w-5" />
           </div>
 
           <div className="min-w-0">

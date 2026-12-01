@@ -30,7 +30,8 @@ import {
 } from '@/shared/context/SessionProtectionContext';
 import ChatMessagesPane from '@/modules/chat/transcript/ChatMessagesPane';
 import SimpleLanding from '@/modules/chat/SimpleLanding';
-import { useUiMode } from '@/shared/uiMode';
+import PengBackground from '@/modules/chat/PengBackground';
+import ChatSessionRail from '@/modules/chat/ChatSessionRail';
 import ChatComposer from '@/modules/chat/composer/ChatComposer';
 import CommandResultModal from '@/modules/chat/modals/CommandResultModal';
 
@@ -78,7 +79,6 @@ function ChatInterface({
   const { tasksEnabled, isTaskMasterInstalled } = useTasksSettings();
   const { subscribe, isConnected } = useWebSocket();
   const { t } = useTranslation('chat');
-  const { ui_mode } = useUiMode();
   const processingSessions = useProcessingSessions();
   const {
     markSessionProcessing: onSessionProcessing,
@@ -515,10 +515,17 @@ function ChatInterface({
 
   return (
     <PermissionContext.Provider value={permissionContextValue}>
-      <div className="flex h-full min-h-0 flex-col">
+      <div className="relative flex h-full min-h-0 flex-col">
+        <PengBackground className="pointer-events-none absolute inset-0 z-0 opacity-40" />
+        <div className="relative z-10 flex h-full min-h-0 flex-col">
+        <ChatSessionRail
+          sessions={selectedProject.sessions ?? []}
+          current_session_id={selectedSession?.id ?? null}
+          on_navigate={(session_id) => onNavigateToSession?.(session_id)}
+        />
         <MarkdownWorkspaceContext.Provider value={markdownWorkspaceValue}>
           <TranscriptSessionContext.Provider value={transcriptSessionValue}>
-            {ui_mode === 'simple' && chatMessages.length === 0 && !isLoadingSessionMessages ? (
+            {chatMessages.length === 0 && !isLoadingSessionMessages ? (
               <SimpleLanding
                 project={selectedProject}
                 onNavigate={(session_id) => onNavigateToSession?.(session_id)}
@@ -679,6 +686,7 @@ function ChatInterface({
           sendByCtrlEnter={sendByCtrlEnter}
           supportsSideQuestions={supportsSideQuestions}
         />
+        </div>
         </div>
       </div>
 

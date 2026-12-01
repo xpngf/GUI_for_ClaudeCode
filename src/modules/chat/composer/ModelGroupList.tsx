@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, ChevronDown, ChevronRight } from "lucide-react";
 
 import type { LLMProvider, ProviderModelOption } from "@/shared/types";
-import { Badge, CommandGroup, CommandItem, LLMProviderLogo } from "@/shared/ui";
+import { Badge, CommandGroup, CommandItem } from "@/shared/ui";
 
 /**
  * One branch of the model picker.
@@ -94,7 +94,6 @@ export default function ModelGroupList({
                 ) : (
                   <ChevronDown className="h-3 w-3 shrink-0" />
                 )}
-                <LLMProviderLogo provider={group.provider} className="h-3.5 w-3.5 shrink-0" />
                 {group.name}
                 <span className="ml-auto text-[10px] font-normal normal-case tracking-normal text-muted-foreground">
                   {group.models.length}

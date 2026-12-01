@@ -2,7 +2,7 @@ import { AlertTriangle, LogIn } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import ProviderCliVersion from '@/modules/settings/tabs/agents-settings/sections/content/ProviderCliVersion';
-import { Badge, Button, LLMProviderLogo } from '@/shared/ui';
+import { Badge, Button } from '@/shared/ui';
 import type { AgentProvider, ProviderAuthStatus, ProviderAuthSubscriptionOverride } from '@/shared/types';
 
 type AccountContentProps = {
@@ -103,7 +103,6 @@ export default function AccountContent({ agent, authStatus, onLogin }: AccountCo
   return (
     <div className="space-y-6">
       <div className="mb-4 flex items-center gap-3">
-        <LLMProviderLogo provider={agent} className="h-6 w-6" />
         <div>
           <h3 className="text-lg font-medium text-foreground">{config.name}</h3>
           <p className="text-sm text-muted-foreground">
