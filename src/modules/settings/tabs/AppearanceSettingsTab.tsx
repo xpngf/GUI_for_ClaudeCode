@@ -2,7 +2,9 @@ import { useTranslation } from 'react-i18next';
 
 import { useUiPreferences, useSetUiPreference } from '@/shared/context/UiPreferencesContext';
 import { useTheme } from '@/shared/context/ThemeContext';
-import type { CodeEditorSettingsState, ProjectSortOrder, ThemeMode } from '@/shared/types';
+import { useUiMode } from '@/shared/uiMode';
+import { cn } from '@/shared/utils';
+import type { CodeEditorSettingsState, ProjectSortOrder, ThemeMode, UiMode } from '@/shared/types';
 import { LanguageSelector } from '@/modules/i18n';
 import SettingsCard from '@/modules/settings/SettingsCard';
 import SettingsRow from '@/modules/settings/SettingsRow';
@@ -33,9 +35,43 @@ export default function AppearanceSettingsTab({
   const { themeMode, setThemeMode } = useTheme();
   const preferences = useUiPreferences();
   const setPreference = useSetUiPreference();
+  const { ui_mode, set_ui_mode } = useUiMode();
+
+  const ui_mode_options: Array<{ value: UiMode; label: string; description: string }> = [
+    { value: 'simple', label: '简洁', description: '单页对话，只留问候、最近会话和输入框' },
+    { value: 'normal', label: '正常', description: '侧栏加聊天，不显示高级入口' },
+    { value: 'professional', label: '专业', description: '全部入口，含终端、文件、Git 与插件' },
+  ];
 
   return (
     <div className="space-y-8">
+      <SettingsSection
+        title="界面模式"
+        description="只决定界面上显示哪些入口，不改变权限模式、模型与推理强度。"
+      >
+        <SettingsCard>
+          <div className="grid gap-2 p-3 sm:grid-cols-3">
+            {ui_mode_options.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => set_ui_mode(option.value)}
+                aria-pressed={ui_mode === option.value}
+                className={cn(
+                  'rounded-lg border px-3 py-2.5 text-left transition-colors',
+                  ui_mode === option.value
+                    ? 'border-primary bg-primary/10 text-foreground'
+                    : 'border-border bg-background/40 text-muted-foreground hover:border-foreground/20 hover:text-foreground',
+                )}
+              >
+                <span className="block text-sm font-medium">{option.label}</span>
+                <span className="mt-0.5 block text-xs text-muted-foreground">{option.description}</span>
+              </button>
+            ))}
+          </div>
+        </SettingsCard>
+      </SettingsSection>
+
       <SettingsSection title={t('appearanceSettings.theme.label')}>
         <SettingsCard>
           <SettingsRow

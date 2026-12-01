@@ -1,10 +1,11 @@
 import { MessageSquare, Terminal, Folder, GitBranch, ClipboardCheck, MonitorPlay, type LucideIcon } from 'lucide-react';
-import { Fragment } from 'react';
+import { Fragment, useEffect } from 'react';
 import type { Dispatch, KeyboardEvent, SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Tooltip, PillBar, Pill } from '@/shared/ui';
 import type { AppTab } from '@/shared/types';
+import { useUiMode } from '@/shared/uiMode';
 import { usePlugins,PluginIcon } from '@/modules/plugins';
 
 type WorkspaceTabsProps = {
@@ -66,22 +67,43 @@ export default function WorkspaceTabs({
 }: WorkspaceTabsProps) {
   const { t } = useTranslation();
   const { plugins } = usePlugins();
+  const { ui_mode } = useUiMode();
+
+  // 正常只留聊天；专业全部开放，插件标签也只在专业模式出现。
+  // 简洁模式整页替换，不会渲染这里。
+  const visible_base_tabs: string[] | null = ui_mode === 'professional' ? null : ['chat'];
+  const allows_tab = (id: string) => visible_base_tabs === null || visible_base_tabs.includes(id);
 
   const builtInTabs: BuiltInTab[] = [
-    ...BASE_TABS,
-    ...(shouldShowBrowserTab ? [BROWSER_TAB] : []),
-    ...(shouldShowTasksTab ? [TASKS_TAB] : []),
+    ...BASE_TABS.filter((tab) => allows_tab(tab.id)),
+    ...(shouldShowBrowserTab && allows_tab('browser') ? [BROWSER_TAB] : []),
+    ...(shouldShowTasksTab && allows_tab('tasks') ? [TASKS_TAB] : []),
   ];
 
   const pluginTabs: PluginTab[] = plugins
     .filter((p) => p.enabled)
-    .map((p) => ({
+    .map((p): PluginTab => ({
       kind: 'plugin',
       id: `plugin:${p.name}` as AppTab,
       label: p.displayName,
       pluginName: p.name,
       iconFile: p.icon,
-    }));
+    }))
+    .filter(() => ui_mode === 'professional');
+
+  // 模式切换后，当前停在被隐藏的标签上就回到聊天，文件面板也一并收起。
+  useEffect(() => {
+    const active_id = String(activeTab);
+    const is_allowed = active_id.startsWith('plugin:')
+      ? ui_mode === 'professional'
+      : allows_tab(active_id);
+    if (!is_allowed) {
+      setActiveTab('chat');
+    }
+    if (!allows_tab('files') && filesPanelOpen) {
+      setFilesPanelOpen(false);
+    }
+  }, [activeTab, filesPanelOpen, setActiveTab, setFilesPanelOpen, ui_mode]);
 
   const tabs: TabDefinition[] = [...builtInTabs, ...pluginTabs];
 

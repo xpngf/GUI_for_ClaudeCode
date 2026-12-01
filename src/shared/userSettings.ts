@@ -1,5 +1,6 @@
 import { api } from '@/shared/api';
 import { CODE_EDITOR_STORAGE_KEYS } from '@/shared/constants';
+import type { UiMode } from '@/shared/types';
 
 /**
  * The one reader and writer for the settings that used to live in browser
@@ -28,6 +29,8 @@ export type UserPreferences = {
   codeEditorSettings: unknown;
   uiPreferences: unknown;
   selectedProvider: string;
+  /** 界面模式：简洁、正常、专业。只影响界面可见范围。 */
+  uiMode: UiMode;
 };
 
 export type UserPreferenceKey = keyof UserPreferences;
@@ -67,6 +70,8 @@ const LEGACY_STORAGE_KEYS: Record<UserPreferenceKey, string> = {
   codeEditorSettings: '',
   uiPreferences: 'uiPreferences',
   selectedProvider: 'selected-provider',
+  // 新设置，没有历史存储位置。
+  uiMode: '',
 };
 
 const PREFERENCE_KEYS = Object.keys(LEGACY_STORAGE_KEYS) as UserPreferenceKey[];

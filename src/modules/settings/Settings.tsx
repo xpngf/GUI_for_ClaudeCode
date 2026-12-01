@@ -15,6 +15,7 @@ import AboutTab from '@/modules/settings/tabs/AboutTab';
 import CcSwitchUsageTab from '@/modules/settings/tabs/CcSwitchUsageTab';
 import { useSettingsController } from '@/modules/settings/hooks/useSettingsController';
 import { useWebPush } from '@/modules/settings/hooks/useWebPush';
+import { useUiMode, visible_settings_tabs } from '@/shared/uiMode';
 import type { AgentSettingsProject } from '@/shared/types';
 
 type SettingsProps = {
@@ -67,6 +68,12 @@ function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }: Set
     isOpen,
     initialTab
   });
+
+  // 简洁与正常模式隐藏部分标签：即使状态停在隐藏标签上，也回落到外观页，
+  // 避免出现「侧栏看不到、内容却还开着」的情况。
+  const { ui_mode } = useUiMode();
+  const allowed_tabs = visible_settings_tabs(ui_mode);
+  const effective_tab = allowed_tabs && !allowed_tabs.includes(activeTab) ? 'appearance' : activeTab;
 
   const {
     permission: pushPermission,
@@ -213,12 +220,12 @@ function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }: Set
 
         {/* Body: sidebar + content */}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col md:flex-row">
-          <SettingsSidebar activeTab={activeTab} onChange={setActiveTab} />
+          <SettingsSidebar activeTab={effective_tab} onChange={setActiveTab} />
 
           {/* Content */}
           <main className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden">
-            <div key={activeTab} className="settings-content-enter min-w-0 space-y-6 overflow-x-hidden p-4 pb-safe-area-inset-bottom md:space-y-8 md:p-6">
-              {activeTab === 'appearance' && (
+            <div key={effective_tab} className="settings-content-enter min-w-0 space-y-6 overflow-x-hidden p-4 pb-safe-area-inset-bottom md:space-y-8 md:p-6">
+              {effective_tab === 'appearance' && (
                 <AppearanceSettingsTab
                   projectSortOrder={projectSortOrder}
                   onProjectSortOrderChange={setProjectSortOrder}
@@ -230,9 +237,9 @@ function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }: Set
                 />
               )}
 
-              {activeTab === 'git' && <GitSettingsTab />}
+              {effective_tab === 'git' && <GitSettingsTab />}
 
-              {activeTab === 'agents' && (
+              {effective_tab === 'agents' && (
                 <AgentsSettingsTab
                   providerAuthStatus={providerAuthStatus}
                   onProviderLogin={openLoginForProvider}
@@ -246,7 +253,7 @@ function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }: Set
                 />
               )}
 
-              {activeTab === 'notifications' && (
+              {effective_tab === 'notifications' && (
                 <NotificationsSettingsTab
                   notificationPreferences={notificationPreferences}
                   onNotificationPreferencesChange={setNotificationPreferences}
@@ -262,13 +269,13 @@ function Settings({ isOpen, onClose, projects = [], initialTab = 'agents' }: Set
                 />
               )}
 
-              {activeTab === 'api' && <CredentialsSettingsTab />}
+              {effective_tab === 'api' && <CredentialsSettingsTab />}
 
-              {activeTab === 'usage' && <CcSwitchUsageTab />}
+              {effective_tab === 'usage' && <CcSwitchUsageTab />}
 
-              {activeTab === 'plugins' && <PluginSettingsTab />}
+              {effective_tab === 'plugins' && <PluginSettingsTab />}
 
-              {activeTab === 'about' && <AboutTab />}
+              {effective_tab === 'about' && <AboutTab />}
             </div>
           </main>
         </div>

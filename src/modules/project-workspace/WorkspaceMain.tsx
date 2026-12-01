@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, type Dispatch, type SetStateAction, useState } from 'react';
+import { Settings } from 'lucide-react';
 
 import { ChatInterface } from '@/modules/chat';
 import { FileTree } from '@/modules/file-tree';
@@ -10,11 +11,13 @@ import { usePaletteOpsRegister } from '@/modules/command-palette';
 import { TaskMasterPanel, useTaskMasterProjectSync, useTasksSettings } from '@/modules/task-master';
 import type { AppTab, DirectoryRevealRequest, Project, ProjectSession, SessionEstablishedContext, SessionNavigationOptions, SettingsMainTab } from '@/shared/types';
 import { useUiPreferences } from '@/shared/context/UiPreferencesContext';
+import { useUiMode } from '@/shared/uiMode';
 import { useFileOpenResolver } from '@/modules/project-workspace/hooks/useFileOpenResolver';
 import { subscribeFileOpen } from '@/shared/fileOpenEvents';
 import { EditorSidebar, useEditorSidebar } from '@/modules/code-editor';
 import WorkspaceHeader from '@/modules/project-workspace/WorkspaceHeader';
 import WorkspaceStateView from '@/modules/project-workspace/WorkspaceStateView';
+import SimpleProjectPicker from '@/modules/project-workspace/SimpleProjectPicker';
 import WorkspaceErrorBoundary from '@/modules/project-workspace/WorkspaceErrorBoundary';
 
 type WorkspaceMainProps = {
@@ -70,6 +73,8 @@ function WorkspaceMain({
 
   const { tasksEnabled, isTaskMasterInstalled } = useTasksSettings();
   const browserUseEnabled = useBrowserUseEnabled();
+  const { ui_mode } = useUiMode();
+  const is_simple_mode = ui_mode === 'simple';
 
   useTaskMasterProjectSync(selectedProject);
   // The folder an in-chat `path/` reference asked to reveal. Held as an object
@@ -114,6 +119,13 @@ function WorkspaceMain({
     }
   }, [shouldShowBrowserTab, activeTab, setActiveTab]);
 
+  // 简洁模式没有标签栏，切换标签的副作用也就不会跑，这里直接强制回到聊天。
+  useEffect(() => {
+    if (is_simple_mode && activeTab !== 'chat') {
+      setActiveTab('chat');
+    }
+  }, [activeTab, is_simple_mode, setActiveTab]);
+
   // Stable so React.memo(ChatInterface) can bail out: an inline arrow here made
   // every WorkspaceMain render re-render the whole chat tree, including during
   // an editor-divider drag.
@@ -147,28 +159,50 @@ function WorkspaceMain({
   }
 
   if (!selectedProject) {
+    // 简洁模式没有侧栏，空状态改成自动选择项目，避免出现「从侧栏选择」的死路。
+    if (is_simple_mode) {
+      return <SimpleProjectPicker />;
+    }
     return <WorkspaceStateView mode="empty" isMobile={isMobile} onMenuClick={onMenuClick} />;
   }
 
   return (
     <div className="flex h-full flex-col">
-      <WorkspaceHeader
-        activeTab={activeTab}
-        setActiveTab={setActiveTab}
-        filesPanelOpen={filesPanelOpen}
-        setFilesPanelOpen={setFilesPanelOpen}
-        selectedProject={selectedProject}
-        selectedSession={selectedSession}
-        shouldShowTasksTab={shouldShowTasksTab}
-        shouldShowBrowserTab={shouldShowBrowserTab}
-        isMobile={isMobile}
-        onMenuClick={onMenuClick}
-        onRenameSession={onRenameSession}
-      />
+      {is_simple_mode ? (
+        <div className="flex flex-shrink-0 items-center justify-between gap-3 border-b border-border/40 px-4 py-2">
+          <div className="flex min-w-0 items-baseline gap-2">
+            <span className="text-sm font-semibold text-foreground">ClaudeGUI</span>
+            <span className="truncate text-xs text-muted-foreground">{selectedProject.displayName}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => onShowSettings()}
+            aria-label="设置"
+            title="设置"
+            className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+          >
+            <Settings className="h-4 w-4" />
+          </button>
+        </div>
+      ) : (
+        <WorkspaceHeader
+          activeTab={activeTab}
+          setActiveTab={setActiveTab}
+          filesPanelOpen={filesPanelOpen}
+          setFilesPanelOpen={setFilesPanelOpen}
+          selectedProject={selectedProject}
+          selectedSession={selectedSession}
+          shouldShowTasksTab={shouldShowTasksTab}
+          shouldShowBrowserTab={shouldShowBrowserTab}
+          isMobile={isMobile}
+          onMenuClick={onMenuClick}
+          onRenameSession={onRenameSession}
+        />
+      )}
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div className={`flex min-h-0 min-w-[200px] flex-col overflow-hidden ${editorExpanded ? 'hidden' : ''} flex-1`}>
-          <div className={`h-full ${activeTab === 'chat' ? 'block' : 'hidden'}`}>
+          <div className={`h-full ${is_simple_mode || activeTab === 'chat' ? 'block' : 'hidden'}`}>
             <WorkspaceErrorBoundary showDetails>
               <ChatInterface
                 isActive={activeTab === 'chat'}
@@ -190,7 +224,7 @@ function WorkspaceMain({
             </WorkspaceErrorBoundary>
           </div>
 
-          {activeTab === 'files' && (
+          {!is_simple_mode && activeTab === 'files' && (
             <div className="h-full overflow-hidden">
               <FileTree
                 selectedProject={selectedProject}
@@ -200,7 +234,7 @@ function WorkspaceMain({
             </div>
           )}
 
-          {activeTab === 'shell' && (
+          {!is_simple_mode && activeTab === 'shell' && (
             <div className="h-full w-full overflow-hidden">
               <StandaloneShell
                 project={selectedProject}
@@ -211,7 +245,7 @@ function WorkspaceMain({
             </div>
           )}
 
-          {activeTab === 'git' && (
+          {!is_simple_mode && activeTab === 'git' && (
             <div className="h-full overflow-hidden">
               <GitPanel
                 selectedProject={selectedProject}
@@ -223,9 +257,9 @@ function WorkspaceMain({
             </div>
           )}
 
-          {shouldShowTasksTab && <TaskMasterPanel isVisible={activeTab === 'tasks'} />}
+          {!is_simple_mode && shouldShowTasksTab && <TaskMasterPanel isVisible={activeTab === 'tasks'} />}
 
-          {shouldShowBrowserTab && activeTab === 'browser' && (
+          {!is_simple_mode && shouldShowBrowserTab && activeTab === 'browser' && (
             <div className="h-full overflow-hidden">
               <BrowserUsePanel isVisible={activeTab === 'browser'} onShowSettings={onShowSettings} />
             </div>
@@ -242,7 +276,7 @@ function WorkspaceMain({
           )}
         </div>
 
-        <EditorSidebar
+        {!is_simple_mode && <EditorSidebar
           editingFile={editingFile}
           isMobile={isMobile}
           editorExpanded={editorExpanded}
@@ -255,7 +289,7 @@ function WorkspaceMain({
           onUnsavedChangesChange={handleUnsavedChangesChange}
           projectPath={selectedProject.path}
           fillSpace={activeTab === 'files'}
-        />
+        />}
       </div>
     </div>
   );

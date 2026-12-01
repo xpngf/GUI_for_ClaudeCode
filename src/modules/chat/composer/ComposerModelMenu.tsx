@@ -25,6 +25,8 @@ type ComposerModelMenuProps = {
   modelOptions: ProviderModelOption[];
   onSelectModel: (model: string) => void;
   modelsLoading: boolean;
+  /** 简洁模式隐藏推理强度，只留模型选择。 */
+  show_effort?: boolean;
 };
 
 /**
@@ -39,6 +41,7 @@ function ComposerModelMenu({
   modelOptions,
   onSelectModel,
   modelsLoading,
+  show_effort = true,
 }: ComposerModelMenuProps) {
   const { t } = useTranslation('chat');
   const [isOpen, setIsOpen] = useState(false);
@@ -67,7 +70,7 @@ function ComposerModelMenu({
   );
   const modelLabel = selectedModelOption?.label || model;
 
-  const hasEffortSection = resolvedEffortOptions.length > 0;
+  const hasEffortSection = show_effort && resolvedEffortOptions.length > 0;
   const hasModelSection = modelOptions.length > 0 || modelsLoading;
   if (!hasEffortSection && !hasModelSection) {
     return null;

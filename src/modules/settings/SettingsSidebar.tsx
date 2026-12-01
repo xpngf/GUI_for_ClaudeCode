@@ -2,6 +2,7 @@ import { Bell, Bot, GitBranch, Info, Key, Palette, Puzzle, Wallet } from 'lucide
 import { useTranslation } from 'react-i18next';
 
 import { cn } from '@/shared/utils';
+import { useUiMode, visible_settings_tabs } from '@/shared/uiMode';
 import { PillBar, Pill } from '@/shared/ui';
 import type { SettingsMainTab } from '@/shared/types';
 
@@ -30,13 +31,18 @@ const NAV_ITEMS: NavItem[] = [
 /** Rendered by Settings to switch between the settings dialog's main sections. */
 export default function SettingsSidebar({ activeTab, onChange }: SettingsSidebarProps) {
   const { t } = useTranslation('settings');
+  const { ui_mode } = useUiMode();
+  const allowed_tabs = visible_settings_tabs(ui_mode);
+  const nav_items = allowed_tabs
+    ? NAV_ITEMS.filter((item) => allowed_tabs.includes(item.id))
+    : NAV_ITEMS;
 
   return (
     <>
       {/* Desktop sidebar */}
       <aside className="hidden w-56 flex-shrink-0 border-r border-border bg-muted/30 md:flex md:flex-col">
         <nav className="flex flex-col gap-1 p-3">
-          {NAV_ITEMS.map((item) => {
+          {nav_items.map((item) => {
             const Icon = item.icon;
             const isActive = activeTab === item.id;
 
@@ -62,7 +68,7 @@ export default function SettingsSidebar({ activeTab, onChange }: SettingsSidebar
       {/* Mobile horizontal nav — pill bar */}
       <div className="flex-shrink-0 border-b border-border px-3 py-2 md:hidden">
         <PillBar className="scrollbar-hide w-full overflow-x-auto">
-          {NAV_ITEMS.map((item) => {
+          {nav_items.map((item) => {
             const Icon = item.icon;
 
             return (

@@ -1508,6 +1508,9 @@ export type AgentContext = {
 /** Identifier of a top-level section in the settings dialog; use it whenever a tab is stored, compared or requested so deep links, the sidebar and the command palette all agree on the same set of names. */
 export type SettingsMainTab = 'agents' | 'appearance' | 'git' | 'api' | 'usage' | 'voice' | 'tasks' | 'browser' | 'notifications' | 'plugins' | 'about';
 
+/** 界面模式：只决定哪些入口可见，不改变权限、模型等行为。 */
+export type UiMode = 'simple' | 'normal' | 'professional';
+
 /** The coding-agent CLI a settings screen is configuring, aliasing LLMProvider so agent-scoped settings read as being about an agent rather than a chat model. */
 export type AgentProvider = LLMProvider;
 

@@ -29,6 +29,8 @@ import {
   useSessionProtectionActions,
 } from '@/shared/context/SessionProtectionContext';
 import ChatMessagesPane from '@/modules/chat/transcript/ChatMessagesPane';
+import SimpleLanding from '@/modules/chat/SimpleLanding';
+import { useUiMode } from '@/shared/uiMode';
 import ChatComposer from '@/modules/chat/composer/ChatComposer';
 import CommandResultModal from '@/modules/chat/modals/CommandResultModal';
 
@@ -76,6 +78,7 @@ function ChatInterface({
   const { tasksEnabled, isTaskMasterInstalled } = useTasksSettings();
   const { subscribe, isConnected } = useWebSocket();
   const { t } = useTranslation('chat');
+  const { ui_mode } = useUiMode();
   const processingSessions = useProcessingSessions();
   const {
     markSessionProcessing: onSessionProcessing,
@@ -515,6 +518,12 @@ function ChatInterface({
       <div className="flex h-full min-h-0 flex-col">
         <MarkdownWorkspaceContext.Provider value={markdownWorkspaceValue}>
           <TranscriptSessionContext.Provider value={transcriptSessionValue}>
+            {ui_mode === 'simple' && chatMessages.length === 0 && !isLoadingSessionMessages ? (
+              <SimpleLanding
+                project={selectedProject}
+                onNavigate={(session_id) => onNavigateToSession?.(session_id)}
+              />
+            ) : (
             <ChatMessagesPane
               scrollContainerRef={scrollContainerRef}
               // Not redundant with the `scroll` listener. A first page is 20 rows,
@@ -571,6 +580,7 @@ function ChatInterface({
               onForkFromMessage={supportsSessionForking ? handleForkFromMessage : undefined}
               onLoadFullTranscript={loadFullTranscript}
             />
+            )}
           </TranscriptSessionContext.Provider>
         </MarkdownWorkspaceContext.Provider>
 
