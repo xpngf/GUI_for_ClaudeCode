@@ -4,8 +4,8 @@ Thanks for your interest in contributing to CloudCLI UI! Before you start, pleas
 
 ## Before You Start
 
-- **Search first.** Check [existing issues](https://github.com/siteboon/claudecodeui/issues) and [pull requests](https://github.com/siteboon/claudecodeui/pulls) to avoid duplicating work.
-- **Discuss first** for new features. Open an [issue](https://github.com/siteboon/claudecodeui/issues/new) to discuss your idea before investing time in implementation. We may already have plans or opinions on how it should work.
+- **Search first.** Check [existing issues](https://github.com/xpngf/GUI_for_ClaudeCode/issues) and [pull requests](https://github.com/xpngf/GUI_for_ClaudeCode/pulls) to avoid duplicating work.
+- **Discuss first** for new features. Open an [issue](https://github.com/xpngf/GUI_for_ClaudeCode/issues/new) to discuss your idea before investing time in implementation. We may already have plans or opinions on how it should work.
 - **Bug fixes are always welcome.** If you spot a bug, feel free to open a PR directly.
 
 ## Prerequisites
@@ -18,7 +18,7 @@ Thanks for your interest in contributing to CloudCLI UI! Before you start, pleas
 1. Fork the repository
 2. Clone your fork:
    ```bash
-   git clone https://github.com/<your-username>/claudecodeui.git
+   git clone https://github.com/xpngf/GUI_for_ClaudeCode.git
    cd claudecodeui
    ```
 3. Install dependencies:

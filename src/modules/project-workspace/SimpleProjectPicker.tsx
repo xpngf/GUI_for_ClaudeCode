@@ -79,9 +79,9 @@ export default function SimpleProjectPicker() {
               key={project.projectId}
               type="button"
               onClick={() => onProjectSelect(project)}
-              className="flex min-w-0 items-center gap-3 rounded-xl border border-border bg-card/50 px-4 py-3 text-left transition-colors hover:border-foreground/20 hover:bg-card"
+              className="group flex min-w-0 items-center gap-3 rounded-xl border border-border bg-card/85 px-4 py-3 text-left backdrop-blur-sm transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-primary/40 hover:bg-card hover:shadow-[0_8px_24px_-12px_hsl(var(--primary)/0.45)]"
             >
-              <Folder className="h-4 w-4 flex-shrink-0 text-muted-foreground" />
+              <Folder className="h-4 w-4 flex-shrink-0 text-muted-foreground transition-all duration-200 group-hover:scale-110 group-hover:text-primary" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-sm text-foreground">{project.displayName}</span>
                 <span className="mt-0.5 block truncate text-xs text-muted-foreground">{project.fullPath}</span>

@@ -1,9 +1,9 @@
-// 一次性脚本：把所有语言包 sidebar.json 里的 app.title 改成 ClaudeGUI
+// 一次性脚本：把所有语言包 sidebar.json 里的 app.title 改成 Visual Claude Code
 // 只改这一个键，其余字段原样保留，缩进保持 2 空格
 const fs = require('node:fs');
 const path = require('node:path');
 
-const NEW_TITLE = 'ClaudeGUI';
+const NEW_TITLE = 'Visual Claude Code';
 const localesDir = path.join(__dirname, '..', 'src', 'modules', 'i18n', 'locales');
 
 let changed = 0;

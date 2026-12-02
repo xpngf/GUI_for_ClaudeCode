@@ -622,11 +622,11 @@ test('the settings file path is quoted for bash and for PowerShell', (t) => {
     assert.deepEqual(calls.map((call) => [call.shell, ...call.args]), [
       ['bash', '-c', `claude${bashFlag}`],
       ['bash', '-c', `claude --resume "resumed-session-id"${bashFlag} || claude${bashFlag}`],
-      ['powershell.exe', '-Command', `claude${powerShellFlag}`],
+      ['powershell.exe', '-Command', `claude.cmd${powerShellFlag}`],
       [
         'powershell.exe',
         '-Command',
-        `claude --resume "resumed-session-id"${powerShellFlag}; if ($LASTEXITCODE -ne 0) { claude${powerShellFlag} }`,
+        `claude.cmd --resume "resumed-session-id"${powerShellFlag}; if ($LASTEXITCODE -ne 0) { claude.cmd${powerShellFlag} }`,
       ],
     ]);
     // Spelled out once, so the escaping above is not only checked against itself.

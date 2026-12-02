@@ -1,11 +1,11 @@
-// 把所有语言包里的品牌词 CloudCLI 统一替换成 ClaudeGUI
+// 把所有语言包里的品牌词 CloudCLI 统一替换成 Visual Claude Code
 // 只改字符串值，不动键名和结构
 const fs = require('node:fs');
 const path = require('node:path');
 
 const localesDir = path.join(__dirname, '..', 'src', 'modules', 'i18n', 'locales');
 const FROM = /CloudCLI/g;
-const TO = 'ClaudeGUI';
+const TO = 'Visual Claude Code';
 
 function walk(node, counter) {
   if (typeof node === 'string') {

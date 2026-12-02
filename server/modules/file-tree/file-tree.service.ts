@@ -185,6 +185,17 @@ export function createFileTreeService(dependencies: FileTreeServiceDependencies)
     : 1;
   const { acquire, release } = createConcurrencyLimiter(concurrencyLimit);
 
+  // 页面加载和打开文件面板都会请求一遍文件树，而一次完整遍历要读几千个
+  // 目录项，在 Windows 上要好几秒。这里缓存结果，并合并同时进行的扫描；
+  // 任何写操作都会让缓存失效。
+  const FILE_TREE_CACHE_TTL_MS = 15_000;
+  const file_tree_cache = new Map<string, { expires_at: number; value: FileTreeNode[] }>();
+  const file_tree_inflight = new Map<string, Promise<FileTreeNode[]>>();
+
+  function invalidate_file_tree_cache(): void {
+    file_tree_cache.clear();
+  }
+
   async function resolveProjectRoot(projectId: string): Promise<string> {
     const projectRoot = await dependencies.projects.getProjectPathById(projectId);
     if (!projectRoot) {
@@ -504,6 +515,7 @@ export function createFileTreeService(dependencies: FileTreeServiceDependencies)
         });
       }
 
+      invalidate_file_tree_cache();
       return { success: true, path: resolvedPath, message: 'File saved successfully' };
     },
 
@@ -527,7 +539,27 @@ export function createFileTreeService(dependencies: FileTreeServiceDependencies)
         }
       }
 
-      return buildFileTree(projectRoot, 10, 0, includeEntry);
+      const cache_key = `${projectRoot}::${Boolean(options?.respectGitignore)}`;
+      const cached = file_tree_cache.get(cache_key);
+      if (cached && cached.expires_at > Date.now()) {
+        return cached.value;
+      }
+
+      const inflight = file_tree_inflight.get(cache_key);
+      if (inflight) {
+        return inflight;
+      }
+
+      const pending = buildFileTree(projectRoot, 10, 0, includeEntry)
+        .then((tree) => {
+          file_tree_cache.set(cache_key, { expires_at: Date.now() + FILE_TREE_CACHE_TTL_MS, value: tree });
+          return tree;
+        })
+        .finally(() => {
+          file_tree_inflight.delete(cache_key);
+        });
+      file_tree_inflight.set(cache_key, pending);
+      return pending;
     },
 
     async createEntry(input) {
@@ -568,6 +600,7 @@ export function createFileTreeService(dependencies: FileTreeServiceDependencies)
         });
       }
 
+      invalidate_file_tree_cache();
       return {
         success: true,
         path: resolvedPath,
@@ -611,6 +644,7 @@ export function createFileTreeService(dependencies: FileTreeServiceDependencies)
         });
       }
 
+      invalidate_file_tree_cache();
       return {
         success: true,
         oldPath: resolvedOldPath,
@@ -648,6 +682,7 @@ export function createFileTreeService(dependencies: FileTreeServiceDependencies)
         });
       }
 
+      invalidate_file_tree_cache();
       const entryType = stats.isDirectory() ? 'directory' as const : 'file' as const;
       return {
         success: true,
@@ -709,6 +744,7 @@ export function createFileTreeService(dependencies: FileTreeServiceDependencies)
           });
         }
 
+        invalidate_file_tree_cache();
         return {
           success: true,
           files: uploadedFiles,

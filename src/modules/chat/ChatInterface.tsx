@@ -31,6 +31,8 @@ import {
 import ChatMessagesPane from '@/modules/chat/transcript/ChatMessagesPane';
 import SimpleLanding from '@/modules/chat/SimpleLanding';
 import PengBackground from '@/modules/chat/PengBackground';
+import GlowCursor from '@/modules/chat/GlowCursor';
+import { useTheme } from '@/shared/context/ThemeContext';
 import ChatMessageRail from '@/modules/chat/ChatMessageRail';
 import ChatComposer from '@/modules/chat/composer/ChatComposer';
 import CommandResultModal from '@/modules/chat/modals/CommandResultModal';
@@ -154,6 +156,10 @@ function ChatInterface({
     lastSeqRef,
     sessionStore,
   });
+
+  // 空白问候页只有鼠标光带，有过消息的对话页保留企鹅粒子背景。
+  const is_landing_page = chatMessages.length === 0 && !isLoadingSessionMessages;
+  const { isDarkMode } = useTheme();
 
   // 右侧消息导航条需要几轮用户消息才有意义：打开会话时按需往前拉历史，
   // 每 900ms 拉一页（每页 20 条），凑够两轮或者历史翻完就停。
@@ -304,6 +310,7 @@ function ChatInterface({
     getInputProps,
     isDragActive,
     openAttachmentPicker,
+    captureScreenAttachment,
     handleSubmit,
     handleSendMenuChoice,
     backgroundSendPrompt,
@@ -545,7 +552,22 @@ function ChatInterface({
   return (
     <PermissionContext.Provider value={permissionContextValue}>
       <div className="relative flex h-full min-h-0 flex-col">
-        <PengBackground className="pointer-events-none absolute inset-0 z-0 opacity-40" />
+        {is_landing_page ? (
+          <div className="pointer-events-none absolute inset-0 z-0">
+            <GlowCursor
+              color={isDarkMode ? '#ec4899' : '#f472b6'}
+              secondaryColor="#f9a8d4"
+              intensity={isDarkMode ? 1 : 0.9}
+              trailWidth={3}
+              linger={1.4}
+              glow={isDarkMode ? 1 : 0.5}
+              clickBurst
+              theme={isDarkMode ? 'dark' : 'light'}
+            />
+          </div>
+        ) : (
+          <PengBackground className="pointer-events-none absolute inset-0 z-0 opacity-40" />
+        )}
         <div className="relative z-10 flex h-full min-h-0 flex-col">
         <ChatMessageRail
           messages={chatMessages}
@@ -707,6 +729,7 @@ function ChatInterface({
           getRootProps={getRootProps as (...args: unknown[]) => Record<string, unknown>}
           getInputProps={getInputProps as (...args: unknown[]) => Record<string, unknown>}
           openAttachmentPicker={openAttachmentPicker}
+          captureScreenAttachment={captureScreenAttachment}
           inputHighlightRef={inputHighlightRef}
           renderInputWithMentions={renderInputWithMentions}
           textareaRef={textareaRef}

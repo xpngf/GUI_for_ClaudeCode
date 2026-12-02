@@ -469,7 +469,7 @@
       "versionUnavailable": "Sürüm okunamadı",
       "updateAvailable": "Güncelleme var: v{{version}}",
       "upToDate": "Güncel",
-      "bundled": "ClaudeGUI ile birlikte gelir ve onunla birlikte güncellenir.",
+      "bundled": "Visual Claude Code ile birlikte gelir ve onunla birlikte güncellenir.",
       "platform": "Barındırma platformu tarafından yönetilir.",
       "updateTo": "v{{version}} sürümüne güncelle",
       "runUpdater": "Güncelleyiciyi çalıştır",
@@ -642,7 +642,7 @@
     },
     "managed": {
       "badge": "Yönetilen",
-      "hint": "ClaudeGUI tarafından yönetiliyor."
+      "hint": "Visual Claude Code tarafından yönetiliyor."
     },
     "help": {
       "title": "Codex MCP Hakkında",
@@ -674,7 +674,7 @@
     "docs": "Dokümanlar",
     "sections": {
       "officialTitle": "Resmî Eklentiler",
-      "officialDescription": "ClaudeGUI ekibi tarafından geliştirilir, doğrudan kurulmaya hazırdır.",
+      "officialDescription": "Visual Claude Code ekibi tarafından geliştirilir, doğrudan kurulmaya hazırdır.",
       "unofficialTitle": "Diğer Eklentiler",
       "unofficialDescription": "Diğer kullanıcıların resmî olmayan eklenti ve entegrasyonları. Kurmadan önce kaynak kodunu inceleyin."
     },
@@ -697,9 +697,9 @@
       "install": "Kur"
     },
     "prismCloudCLI": {
-      "name": "PRISM ClaudeGUI",
+      "name": "PRISM Visual Claude Code",
       "badge": "resmî değil",
-      "description": "ClaudeGUI içinde Claude Code için oturum analizi. Oturumlarınızın neden çok token harcadığını tarayıcıdan çıkmadan görün.",
+      "description": "Visual Claude Code içinde Claude Code için oturum analizi. Oturumlarınızın neden çok token harcadığını tarayıcıdan çıkmadan görün.",
       "install": "Kur"
     },
     "sessionManagerPlugin": {
@@ -920,7 +920,7 @@
   "mcpTeamCard": {
     "title": "Ekip MCP Ayarları",
     "description": "MCP sunucu ayarlarını ekibinizle paylaşın. Herkes otomatik olarak eşitlenir.",
-    "proLink": "ClaudeGUI Pro ile kullanılabilir"
+    "proLink": "Visual Claude Code Pro ile kullanılabilir"
   },
   "mcpServersAddErrors": {
     "loadFailedProvider": "{{provider}} MCP sunucuları yüklenemedi",
@@ -937,15 +937,15 @@
     "tagline": "Açık kaynaklı yapay zekâ kodlama asistanı arayüzü",
     "starOnGitHub": "GitHub'da yıldız ver",
     "docs": "Belgeler",
-    "hostedTitle": "ClaudeGUI Hosted'ı deneyin",
+    "hostedTitle": "Visual Claude Code Hosted'ı deneyin",
     "hostedDescription": "Ekip çalışması, paylaşılan MCP ayarları, ortamlar arası ayar eşitleme ve yönetilen altyapı.",
     "learnMore": "Daha fazla bilgi",
-    "proFeaturesTitle": "ClaudeGUI Pro Özellikleri",
+    "proFeaturesTitle": "Visual Claude Code Pro Özellikleri",
     "syncSettingsTitle": "Ayar Eşitleme",
     "syncSettingsDescription": "Tercihlerinizi, MCP ayarlarınızı ve temanızı tüm ortamlarınızda eşit tutun.",
     "teamManagementTitle": "Ekip Yönetimi",
     "teamManagementDescription": "Ekibiniz için birden fazla kullanıcı, rol tabanlı erişim ve paylaşılan projeler.",
     "licensed": "AGPL-3.0 lisanslıdır",
-    "proCta": "ClaudeGUI Pro ile kullanılabilir"
+    "proCta": "Visual Claude Code Pro ile kullanılabilir"
   }
 }

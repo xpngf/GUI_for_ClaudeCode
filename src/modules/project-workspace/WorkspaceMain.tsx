@@ -171,7 +171,7 @@ function WorkspaceMain({
       {is_simple_mode ? (
         <div className="flex flex-shrink-0 items-center justify-between gap-3 border-b border-border/40 px-4 py-2">
           <div className="flex min-w-0 items-baseline gap-2">
-            <span className="text-sm font-semibold text-foreground">ClaudeGUI</span>
+            <span className="text-sm font-semibold text-foreground">Visual Claude Code</span>
             <span className="truncate text-xs text-muted-foreground">{selectedProject.displayName}</span>
           </div>
           <button

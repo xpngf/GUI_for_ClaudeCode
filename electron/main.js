@@ -11,7 +11,7 @@ import { TabsController } from './tabs.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-const APP_NAME = 'ClaudeGUI';
+const APP_NAME = 'Visual Claude Code';
 const APP_USER_MODEL_ID = 'ai.cloudcli.desktop';
 const CALLBACK_PROTOCOL = 'cloudcli';
 const CALLBACK_URL = `${CALLBACK_PROTOCOL}://auth/callback`;
@@ -719,11 +719,68 @@ function registerProtocolHandler() {
   }
 }
 
+/** 截图工具的截图靠剪贴板回传：记下调用前的指纹，轮询到新图就把它交回去。 */
+function read_image_fingerprint(image) {
+  if (image.isEmpty()) return '';
+  const size = image.getSize();
+  const bitmap = image.toBitmap();
+  let hash = 2166136261;
+  const stride = Math.max(1, Math.floor(bitmap.length / 4096));
+  for (let index = 0; index < bitmap.length; index += stride) {
+    hash ^= bitmap[index];
+    hash = Math.imul(hash, 16777619);
+  }
+  return `${size.width}x${size.height}:${bitmap.length}:${(hash >>> 0).toString(16)}`;
+}
+
+/**
+ * 唤起 Windows 自带的截图工具（Win+Shift+S 那套），用户在屏幕上框选后，
+ * 图像会复制进剪贴板。这里等到剪贴板出现变化再返回 dataURL；用户取消或
+ * 30 秒内没有新图则返回 null。
+ */
+async function capture_screen_region() {
+  if (process.platform !== 'win32') return null;
+  const previous = read_image_fingerprint(clipboard.readImage());
+  try {
+    await shell.openExternal('ms-screenclip:');
+  } catch {
+    return null;
+  }
+  const deadline = Date.now() + 30_000;
+  while (Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    const image = clipboard.readImage();
+    if (!image.isEmpty() && read_image_fingerprint(image) !== previous) {
+      return image.toDataURL();
+    }
+  }
+  return null;
+}
+
 function registerIpcHandlers() {
   ipcMain.handle('cloudcli-desktop:connect-cloud', async () => ({
     ...getDesktopState(),
     connectUrl: await connectCloudAccount(),
   }));
+
+  // 输入框的截图按钮：先藏起应用窗口，免得它出现在截图里；调起系统截图，
+  // 拿到结果或超时后再把窗口恢复。
+  ipcMain.handle('claude-gui:capture-screen', async (event) => {
+    const window = BrowserWindow.fromWebContents(event.sender) ?? BrowserWindow.getFocusedWindow();
+    const was_visible = Boolean(window && !window.isDestroyed() && window.isVisible());
+    if (window && was_visible) {
+      window.hide();
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+    try {
+      return await capture_screen_region();
+    } finally {
+      if (window && !window.isDestroyed() && was_visible) {
+        window.show();
+        window.focus();
+      }
+    }
+  });
 
   ipcMain.handle('cloudcli-desktop:copy-diagnostics', async () => {
     await copyDiagnostics();

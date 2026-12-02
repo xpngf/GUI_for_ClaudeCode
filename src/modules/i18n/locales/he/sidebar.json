@@ -20,7 +20,7 @@
     "runClaudeCli": "כדי להתחיל, יש להריץ את Claude CLI בתיקיית פרויקט"
   },
   "app": {
-    "title": "ClaudeGUI",
+    "title": "Visual Claude Code",
     "subtitle": "ממשק לעוזר תכנות AI"
   },
   "sessions": {

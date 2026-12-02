@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import http from 'node:http';
 import net from 'node:net';
@@ -104,6 +105,23 @@ function getDesktopPath() {
     : ['/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/bin', '/usr/sbin', '/sbin'];
 
   return [...commonPaths, currentPath].filter(Boolean).join(path.delimiter);
+}
+
+/**
+ * 应用内置的 Claude Code CLI：随 @anthropic-ai/claude-agent-sdk 的平台包一起
+ * 安装在 node_modules 里。打包后指向 resources/app/node_modules 下的副本，
+ * 这样没装过 Claude Code 的机器也能直接用终端和对话。
+ */
+function resolveBundledClaudeCli(appRoot) {
+  const platform_package = `@anthropic-ai/claude-agent-sdk-${process.platform}-${process.arch}`;
+  const package_root = path.join(appRoot, 'node_modules', ...platform_package.split('/'));
+  const binary_name = process.platform === 'win32' ? 'claude.exe' : 'claude';
+  const candidate = path.join(package_root, binary_name);
+  try {
+    return existsSync(candidate) ? candidate : null;
+  } catch {
+    return null;
+  }
 }
 
 function getNodeRuntime(usePackagedElectronRuntime) {
@@ -418,6 +436,8 @@ export class LocalServerController {
     this.appendStartupLog(`cwd: ${serverCwd}`);
     this.appendStartupLog(`HOST=${bindHost} SERVER_PORT=${port}`);
 
+    const bundled_claude = resolveBundledClaudeCli(this.appRoot);
+
     this.ownedServerProcess = spawn(runtime.command, [serverEntry], {
       cwd: serverCwd,
       detached: true,
@@ -427,6 +447,8 @@ export class LocalServerController {
         HOST: bindHost,
         SERVER_PORT: String(port),
         PATH: getDesktopPath(),
+        // 服务端用它构造终端里的 claude 命令，优先于系统 PATH 上的安装。
+        ...(bundled_claude ? { CLAUDE_GUI_CLAUDE_PATH: bundled_claude } : {}),
       },
       stdio: ['ignore', 'pipe', 'pipe'],
       windowsHide: true,

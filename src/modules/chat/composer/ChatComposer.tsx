@@ -10,7 +10,7 @@ import type {
   RefObject,
   TouchEvent,
 } from 'react';
-import { EraserIcon, PaperclipIcon, MessageSquareIcon, XIcon, Loader2, PencilIcon } from 'lucide-react';
+import { CameraIcon, EraserIcon, PaperclipIcon, MessageSquareIcon, XIcon, Loader2, PencilIcon } from 'lucide-react';
 
 import { useVoiceInput } from '@/modules/chat/hooks/useVoiceInput';
 import { useVoiceAvailable } from '@/modules/chat/hooks/useVoiceAvailable';
@@ -123,6 +123,8 @@ type ChatComposerProps = {
   getRootProps: (...args: unknown[]) => Record<string, unknown>;
   getInputProps: (...args: unknown[]) => Record<string, unknown>;
   openAttachmentPicker: () => void;
+  /** 桌面应用里调用系统截图并附加到输入框；浏览器里不传，按钮不显示。 */
+  captureScreenAttachment?: () => void | Promise<void>;
   inputHighlightRef: RefObject<HTMLDivElement>;
   renderInputWithMentions: (text: string) => ReactNode;
   textareaRef: RefObject<HTMLTextAreaElement>;
@@ -205,6 +207,7 @@ export default function ChatComposer({
   getRootProps,
   getInputProps,
   openAttachmentPicker,
+  captureScreenAttachment,
   inputHighlightRef,
   renderInputWithMentions,
   textareaRef,
@@ -503,6 +506,16 @@ export default function ChatComposer({
             >
               <PaperclipIcon />
             </PromptInputButton>
+
+            {captureScreenAttachment && typeof window !== 'undefined' && Boolean((window as any).claudeGuiDesktop?.captureScreen) && (
+              <PromptInputButton
+                tooltip={{ content: '截图' }}
+                onClick={() => void captureScreenAttachment()}
+                aria-label="截图"
+              >
+                <CameraIcon />
+              </PromptInputButton>
+            )}
 
             {onVoiceTranscript && voiceAvailable && (
               <VoiceInputButton state={voiceState} onToggle={voiceToggle} errorMsg={voiceError} />

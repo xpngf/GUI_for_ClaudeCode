@@ -464,7 +464,7 @@
       "versionUnavailable": "לא ניתן לקרוא את הגרסה",
       "updateAvailable": "עדכון זמין: v{{version}}",
       "upToDate": "מעודכנת",
-      "bundled": "מגיעה עם ClaudeGUI ומתעדכנת יחד איתו.",
+      "bundled": "מגיעה עם Visual Claude Code ומתעדכנת יחד איתו.",
       "platform": "מנוהלת על ידי פלטפורמת האירוח.",
       "updateTo": "עדכון ל-v{{version}}",
       "runUpdater": "הפעלת העדכון",
@@ -622,7 +622,7 @@
     },
     "managed": {
       "badge": "מנוהל",
-      "hint": "מנוהל על ידי ClaudeGUI."
+      "hint": "מנוהל על ידי Visual Claude Code."
     },
     "help": {
       "title": "על Codex MCP",
@@ -654,7 +654,7 @@
     "docs": "תיעוד",
     "sections": {
       "officialTitle": "תוספים רשמיים",
-      "officialDescription": "מתוחזקים על ידי צוות ClaudeGUI ומוכנים להתקנה ישירה.",
+      "officialDescription": "מתוחזקים על ידי צוות Visual Claude Code ומוכנים להתקנה ישירה.",
       "unofficialTitle": "תוספים נוספים",
       "unofficialDescription": "תוספים ושילובים לא רשמיים ממשתמשים אחרים. כדאי לבדוק את קוד המקור לפני ההתקנה."
     },
@@ -677,9 +677,9 @@
       "install": "התקנה"
     },
     "prismCloudCLI": {
-      "name": "PRISM ClaudeGUI",
+      "name": "PRISM Visual Claude Code",
       "badge": "לא רשמי",
-      "description": "ניתוח סשנים של Claude Code בתוך ClaudeGUI. אפשר לראות למה הסשנים צורכים טוקנים בלי לצאת מהדפדפן.",
+      "description": "ניתוח סשנים של Claude Code בתוך Visual Claude Code. אפשר לראות למה הסשנים צורכים טוקנים בלי לצאת מהדפדפן.",
       "install": "התקנה"
     },
     "sessionManagerPlugin": {
@@ -890,7 +890,7 @@
   "mcpTeamCard": {
     "title": "תצורות MCP לצוות",
     "description": "שיתוף תצורות שרתי MCP עם כל הצוות. כולם נשארים מסונכרנים אוטומטית.",
-    "proLink": "זמין ב-ClaudeGUI Pro"
+    "proLink": "זמין ב-Visual Claude Code Pro"
   },
   "mcpServersAddErrors": {
     "loadFailedProvider": "טעינת שרתי ה-MCP של {{provider}} נכשלה",
@@ -907,15 +907,15 @@
     "tagline": "ממשק קוד פתוח לעוזר תכנות מבוסס AI",
     "starOnGitHub": "כוכב ב-GitHub",
     "docs": "תיעוד",
-    "hostedTitle": "לנסות את ClaudeGUI Hosted",
+    "hostedTitle": "לנסות את Visual Claude Code Hosted",
     "hostedDescription": "שיתוף פעולה בצוות, תצורות MCP משותפות, סנכרון הגדרות בין סביבות ותשתית מנוהלת.",
     "learnMore": "מידע נוסף",
-    "proFeaturesTitle": "יכולות ClaudeGUI Pro",
+    "proFeaturesTitle": "יכולות Visual Claude Code Pro",
     "syncSettingsTitle": "סנכרון הגדרות",
     "syncSettingsDescription": "ההעדפות, תצורות ה-MCP וערכת הנושא נשארים מסונכרנים בכל הסביבות.",
     "teamManagementTitle": "ניהול צוות",
     "teamManagementDescription": "משתמשים מרובים, גישה מבוססת תפקידים ופרויקטים משותפים לצוות.",
     "licensed": "ברישיון AGPL-3.0",
-    "proCta": "זמין ב-ClaudeGUI Pro"
+    "proCta": "זמין ב-Visual Claude Code Pro"
   }
 }

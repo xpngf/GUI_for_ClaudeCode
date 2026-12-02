@@ -1,7 +1,7 @@
 {
   "name": "@cloudcli-ai/cloudcli",
-  "version": "1.37.11",
-  "productName": "ClaudeGUI",
+  "version": "1.0.0",
+  "productName": "Visual Claude Code",
   "desktopName": "ai.cloudcli.desktop.desktop",
   "description": "A web-based UI for Claude Code CLI",
   "type": "module",
@@ -65,10 +65,10 @@
     "update:platform": "./update-platform.sh"
   },
   "build": {
-    "appId": "com.xpngf.claudegui",
-    "productName": "ClaudeGUI",
+    "appId": "com.xpngf.visualclaudecode",
+    "productName": "Visual Claude Code",
     "asar": false,
-    "artifactName": "ClaudeGUI-${version}-${os}-${arch}.${ext}",
+    "artifactName": "VisualClaudeCode-${version}-${os}-${arch}.${ext}",
     "directories": {
       "output": "release/desktop"
     },
@@ -87,27 +87,27 @@
     ],
     "protocols": [
       {
-        "name": "ClaudeGUI",
+        "name": "Visual Claude Code",
         "schemes": [
-          "claudegui"
+          "visualclaudecode"
         ]
       }
     ],
     "mac": {
       "category": "public.app-category.developer-tools",
       "icon": "electron/assets/logo-macos.icns",
-      "notarize": true,
+      "notarize": false,
       "target": [
         "dmg"
       ],
       "extendInfo": {
-        "CFBundleName": "ClaudeGUI",
-        "CFBundleDisplayName": "ClaudeGUI",
+        "CFBundleName": "Visual Claude Code",
+        "CFBundleDisplayName": "Visual Claude Code",
         "CFBundleURLTypes": [
           {
-            "CFBundleURLName": "ClaudeGUI",
+            "CFBundleURLName": "Visual Claude Code",
             "CFBundleURLSchemes": [
-              "claudegui"
+              "visualclaudecode"
             ]
           }
         ]
@@ -126,17 +126,18 @@
     "linux": {
       "icon": "electron/assets/icons",
       "category": "Development",
-      "maintainer": "Siteboon AI B.V. <simos@siteboon.ai>",
-      "vendor": "Siteboon AI B.V.",
-      "synopsis": "A web-based UI for Claude Code CLI",
-      "executableName": "claudegui-desktop",
+      "maintainer": "xpngf <xpngf@users.noreply.github.com>",
+      "vendor": "xpngf",
+      "synopsis": "A desktop and web UI for Claude Code",
+      "executableName": "visual-claude-code-desktop",
       "syncDesktopName": true,
       "target": [
+        "AppImage",
         "deb"
       ]
     },
     "deb": {
-      "packageName": "claudegui-desktop",
+      "packageName": "visual-claude-code-desktop",
       "depends": [
         "libgtk-3-0",
         "libnotify4",

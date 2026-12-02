@@ -1,5 +1,5 @@
 /**
- * 后台启动 ClaudeGUI 服务端。
+ * 后台启动 Visual Claude Code 服务端。
  *
  * 用 Node 自己拉起 Node：子进程 detached、无窗口、输出直接写日志文件。
  * 这样既不依赖已经被禁用的 VBScript，也不受 PowerShell 执行策略限制。

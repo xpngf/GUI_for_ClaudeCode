@@ -52,7 +52,12 @@ function validateSetupForm(formState: SetupFormState, t: (key: string) => string
  * managers recognise this as a registration flow and offer to save the new
  * credentials after submission.
  */
-export default function SetupForm() {
+type SetupFormProps = {
+  /** 从登录页进入时显示「返回登录」；首次启动没有可返回的登录状态。 */
+  onBackToLogin?: () => void;
+};
+
+export default function SetupForm({ onBackToLogin }: SetupFormProps = {}) {
   const { t } = useTranslation('auth');
   const { register } = useAuth();
 
@@ -152,6 +157,16 @@ export default function SetupForm() {
           )}
         </button>
       </form>
+
+      {onBackToLogin && (
+        <button
+          type="button"
+          onClick={onBackToLogin}
+          className="mt-5 w-full text-center text-sm text-muted-foreground transition-colors hover:text-primary"
+        >
+          {t('register.switchToLogin')}
+        </button>
+      )}
     </AuthScreenLayout>
   );
 }

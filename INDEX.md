@@ -1,4 +1,4 @@
-# ClaudeGUI 代码索引
+# Visual Claude Code 代码索引
 
 Claude Code 的第三方 Web 图形界面，用于浏览和续接本地 Claude Code 会话。本仓库由 `siteboon/claudecodeui`（CloudCLI）v1.37.11 复制而来，已删除上游 remote，作为独立项目维护。
 
@@ -8,11 +8,11 @@ Claude Code 的第三方 Web 图形界面，用于浏览和续接本地 Claude C
 
 | 文件 | 改动内容 |
 |---|---|
-| `index.html` | 网页标题改为 ClaudeGUI，`lang` 改为 zh-CN，PWA 标题改为 ClaudeGUI |
+| `index.html` | 网页标题改为 Visual Claude Code，`lang` 改为 zh-CN，PWA 标题改为 Visual Claude Code |
 | `src/index.css` | 主题变量：亮色改为纯白底配粉色（primary `330 81% 55%`），暗色改为近黑底配靛青（primary `239 84% 67%`） |
 | `src/modules/i18n/config.ts` | 默认界面语言由 `en` 改为 `zh-CN` |
-| `src/modules/i18n/locales/*/sidebar.json` | `app.title` 改为 ClaudeGUI（15 个语言包） |
-| `src/modules/i18n/locales/*/*.json` | 界面文案里的 CloudCLI 全部替换为 ClaudeGUI（132 处） |
+| `src/modules/i18n/locales/*/sidebar.json` | `app.title` 改为 Visual Claude Code（15 个语言包） |
+| `src/modules/i18n/locales/*/*.json` | 界面文案里的 CloudCLI 全部替换为 Visual Claude Code（132 处） |
 | `src/modules/sidebar/SidebarHeader.tsx` | 移除 GitHub Star 徽章 |
 | `src/modules/sidebar/SidebarFooter.tsx` | 移除 Report Issue、Discord、GitHub 仓库链接，只保留设置入口；版本行改为纯文本 |
 | `public/logo.svg`、`public/favicon.svg` | 品牌色由蓝改为粉 |
@@ -44,16 +44,37 @@ Claude Code 的第三方 Web 图形界面，用于浏览和续接本地 Claude C
 | 聊天、模型库、任务、PRD、编辑器、命令菜单等组件 | 写死的英文界面文案改为中文；登录错误与内置命令说明一并中文化。skills 与通用技术术语保持原文 |
 | `src/modules/chat/...`、`src/modules/settings/...`、`src/modules/onboarding/...` | 静态提供商列表改为按启用开关过滤，界面只保留 Claude |
 | `electron/localServer.js` | 服务生命周期跟随桌面应用：启动时拉起，退出时结束；运行期间意外退出 3 秒后重启，最多连续 5 次，稳定运行一分钟重置计数；默认端口改为 3002 |
-| `electron/main.js` | 应用名改为 ClaudeGUI |
-| `package.json` | 打包标识改为 ClaudeGUI：`appId` 为 `com.xpngf.claudegui`，协议 `claudegui`，安装包名 `ClaudeGUI-<版本>-<系统>-<架构>` |
+| `electron/main.js` | 应用名改为 Visual Claude Code |
+| `package.json` | 打包标识改为 Visual Claude Code：`appId` 为 `com.xpngf.visualclaudecode`，协议 `visualclaudecode`，安装包名 `VisualClaudeCode-<版本>-<系统>-<架构>` |
 | `scripts/release/prepare-desktop-app.js` | 桌面暂存脚本改为把服务端一起装进应用：复制 `dist-server` 与全部生产依赖，声明完整 dependencies，并去掉 node-pty 的 Spectre 编译要求 |
+| `src/shared/uiMode.ts` | 新增。三档界面模式（简洁 `simple`、正常 `normal`、专业 `professional`），默认 `normal`；偏好存进 `auth.db` 的用户设置，跨浏览器跟随；同时给出设置页可见标签表（简洁与正常只显示「外观」「关于」） |
+| `src/shared/types.ts` | 新增 `UiMode` 类型 |
+| `src/modules/settings/tabs/AppearanceSettingsTab.tsx` | 「外观」页顶部新增「界面模式」三选一卡片，只改入口可见性，不改权限模式、模型与推理强度 |
+| `src/modules/project-workspace/WorkspaceMain.tsx` | 简洁模式只渲染聊天区：不挂文件、终端、Git、任务、浏览器面板，也不挂编辑器侧栏 |
+| `src/modules/project-workspace/WorkspaceTabs.tsx` | 正常与简洁模式只保留「聊天」标签；终端标签只对专业模式可见 |
+| `src/modules/project-workspace/SimpleProjectPicker.tsx` | 新增。简洁模式没有侧栏时的项目入口：自动进入最近活动的项目；一个项目都没有时给出说明 |
+| `src/modules/chat/SimpleLanding.tsx` | 新增。简洁模式的空白新对话页：一句问候、最近 6 个会话、输入框 |
+| `src/modules/chat/composer/ChatComposer.tsx` | 推理强度选择器与高级设置只对专业模式显示 |
+| `src/modules/settings/Settings.tsx`、`SettingsSidebar.tsx` | 按界面模式裁剪设置标签，简洁与正常只留「外观」「关于」 |
+| `src/modules/chat/PengBackground.tsx` | 新增。对话页背景：着色粒子拼成的大鹏剪影在聊天区后方飞行。横飞用 `peng_side.png`、竖飞用 `peng_front.png`，按航向切换；粒子随鼠标轻推开；30fps 上限，页面不可见时暂停；系统开启「减少动态效果」时只画一帧 |
+| `src/assets/peng_front.png`、`peng_side.png` | 新增。企鹅（大鹏）正面与侧面剪影，用作粒子背景的形状来源 |
+| `src/shared/ui/MarqueeText.tsx` | 新增。悬停时缓慢滚动的单行文字：不溢出不动，溢出时按 45 px/s 滚到末尾、停顿、再回位；「减少动态效果」下保持截断 |
+| `src/modules/sidebar/SidebarSessionItem.tsx` | 会话标题改用 `MarqueeText`，长标题在悬停时完整露出；`SidebarRecentConversations.tsx` 同步适配 |
+| `src/modules/chat/ChatMessageRail.tsx` | 新增。对话页右侧中部的消息导航条：每条用户消息一个圆点，悬停左侧浮出开头预览，点击跳转；滚动时高亮当前一轮；少于两轮隐藏，最多保留最近 40 轮，顶部「…」继续加载更早消息 |
+| `src/modules/chat/utils/messageKeys.ts`、`transcript/MessageComponent.tsx` | 消息元素补 `chat-anchor-<锚点>` id，供导航条定位 |
+| `src/modules/chat/hooks/useChatSessionState.ts` | 新增 `revealMessage`：点击尚未渲染的更早消息时先扩大渲染窗口，再滚动过去 |
+| `src/modules/chat/GlowCursor.tsx` | 新增。问候页背景：鼠标拖出一条粉色光带，64 个点链式追随，着色器画胶囊光束并叠加光晕；指针静止超过 `linger` 秒或移出容器后淡出；可选点击光波；按 `theme` 选择加色或普通混合；`prefers-reduced-motion` 下不渲染 |
+| `src/modules/chat/ChatInterface.tsx` | 接入 `PengBackground` 与 `ChatMessageRail`；没有消息时渲染 `SimpleLanding`，背景由 `ShapeGrid` 换成 `GlowCursor` |
+| `src/modules/chat/ChatSessionRail.tsx` | 曾经存在的左侧会话轨道，已被 `ChatMessageRail` 取代并删除 |
+| `src/index.css` | 亮色改为纯白底配粉（primary `330 81% 55%`），暗色改为近黑底配靛青（primary `239 84% 67%`）；补充导航玻璃拟态令牌与 `marquee-scroll` 关键帧 |
+| `public/logo*`、`public/favicon*`、`public/icons/*`、`electron/assets/logo-windows.ico` | 图标按粉与靛青双主题重做，原占位图标替换 |
 
 一次性脚本放在 `scripts/`：
 
 | 文件 | 作用 |
 |---|---|
 | `scripts/rebrand_title.cjs` | 批量修改各语言包的 `app.title` |
-| `scripts/rebrand_text.cjs` | 批量把文案中的 CloudCLI 替换为 ClaudeGUI |
+| `scripts/rebrand_text.cjs` | 批量把文案中的 CloudCLI 替换为 Visual Claude Code |
 | `scripts/gen_icons.cjs` | 用无头 Chrome 把 SVG 渲染成各尺寸 PNG 图标 |
 
 脚本依赖 `D:\Desktop\学习\claude项目专用\claude-gui\tools\node_modules\puppeteer-core`。
@@ -64,7 +85,10 @@ Claude Code 的第三方 Web 图形界面，用于浏览和续接本地 Claude C
 |---|---|
 | `src/` | 前端源码（React + Vite + Tailwind） |
 | `src/modules/sidebar/` | 左侧栏：项目列表、会话列表、底部工具区 |
-| `src/modules/chat/` | 对话界面与输入框 |
+| `src/modules/chat/` | 对话界面与输入框。含消息轨道 `ChatMessageRail`、空白页 `SimpleLanding`、光带背景 `GlowCursor`、粒子背景 `PengBackground` |
+| `src/shared/uiMode.ts` | 三档界面模式的读写与订阅，以及设置页标签裁剪规则 |
+| `src/shared/ui/` | 通用界面组件，如 `MarqueeText` |
+| `src/assets/` | 界面用图片，目前是两张企鹅剪影 |
 | `src/modules/i18n/` | 多语言配置与语言包 |
 | `src/modules/settings/` | 设置页各标签 |
 | `src/index.css` | 主题变量与全局样式 |
@@ -127,7 +151,7 @@ node scripts/watchdog.mjs             # 健康检查，必要时拉起；计划�
 | `server-3002.pid` | 服务自己写下的 PID，正常退出时删除 |
 | `watchdog.log` | 看门狗的判断与重启记录 |
 
-手动前台启动仍然可用：双击 `启动ClaudeGUI.bat`（GBK 编码），或跑 `supervise.bat`（崩溃后 3 秒重启）。这两种方式都会留下一个控制台窗口，关掉窗口服务即停止。
+手动前台启动仍然可用：双击 `启动VisualClaudeCode.bat`（GBK 编码），或跑 `supervise.bat`（崩溃后 3 秒重启）。这两种方式都会留下一个控制台窗口，关掉窗口服务即停止。
 
 停止服务用端口反查进程号：
 
@@ -135,6 +159,10 @@ node scripts/watchdog.mjs             # 健康检查，必要时拉起；计划�
 netstat -ano | grep ":3002"     # 取最后一列 PID
 taskkill /PID <PID> /F
 ```
+
+服务起来后在浏览器访问 `http://127.0.0.1:3002`。本机默认浏览器是 `D:\Desktop\Open Browser.lnk`。
+
+构建产物有两个目录，不要混淆。`dist-server/` 由 `npm run build` 生成并就地使用；`dist-server.next/` 是防止覆盖正在运行的服务时的中间产物，里面 import 仍是 `@/` 别名，没有解析成相对路径，不能直接部署，用完应删除。
 
 不做开机自启。正式形态是打包后的桌面应用：启动应用时由 Electron 拉起服务，退出应用时一起结束。应用运行期间服务意外退出会自动重启，最多连续 5 次；连续稳定运行一分钟会重置次数。`scripts/watchdog.mjs` 仅作为网页版的手动兜底，不注册计划任务。
 
@@ -197,3 +225,8 @@ export ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-b
 - 余额只覆盖 DeepSeek 官方、Novita、Ollama 三家；其余供应商显示「—」。其中 Novita 与 Ollama 的返回结构未在本机验证，解析失败会显示「无法识别的结构」。
 - 不做开机自启，也不注册计划任务。服务生命周期跟随桌面应用：启动应用时拉起，退出应用时结束，运行期间崩溃由 Electron 自动重启。在这一步完成之前，网页版服务需要手动启动（`node scripts/server_launcher.mjs`），注销后不会自动运行。
 - `logs/` 下的服务日志按启动次数累积，没有自动清理；长期运行需要定期清理。
+- 消息轨道只统计用户消息，助手的长回复不产生圆点；超过 40 轮只保留最近 40 个，更早的靠顶部「…」加载。
+- 简洁模式会跳过项目选择，直接进入最近有活动的项目；想换项目要先切回正常或专业模式。
+- 粒子背景限帧 30fps 并在页面不可见时暂停；嫌耗电可把 `ChatInterface` 里 `PengBackground` 那一行去掉。
+- 问候页的光带背景在系统开启「减少动态效果」时完全不渲染，页面回到纯静态。`ShapeGrid` 已被替换，文件仍留在 `src/modules/chat/` 但没有任何引用。
+- 根目录的 `build*.log`、`tc*.log`、`b.log`、`bs.log` 是 11-30 构建与截图调试的临时抓取，已被 `.gitignore` 忽略，可以整批删除。

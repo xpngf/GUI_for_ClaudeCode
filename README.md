@@ -1,4 +1,4 @@
-# ClaudeGUI
+# Visual Claude Code
 
 基于 [claudecodeui](https://github.com/siteboon/claudecodeui) v1.37.11 的改版，一个跑在本机、用浏览器或桌面应用访问的 Claude Code 图形界面。
 
@@ -41,6 +41,16 @@ A community fork of claudecodeui, focused on a Chinese-first experience, Claude-
 
 未登录时的 401 不再被误判为「登录已过期」。只有请求确实带着令牌、且被服务端拒绝时，才提示会话过期。
 
+## 支持的系统
+
+| 系统 | 安装包 | 状态 |
+|---|---|---|
+| Windows 10/11 x64 | NSIS 安装程序 | 本机已验证 |
+| macOS arm64 / x64 | dmg | 由 GitHub Actions 构建，未签名，首次打开需右键选择「打开」 |
+| Linux x64 | AppImage、deb | 由 GitHub Actions 构建 |
+
+网页版不依赖操作系统，只要机器上有 Node.js 22 以上。
+
 ## 快速开始
 
 要求 Node.js 22 以上。
@@ -51,7 +61,7 @@ npm run build
 node scripts/server_launcher.mjs
 ```
 
-打开 `http://127.0.0.1:3002`，首次访问按提示注册本地账号。
+打开 `http://127.0.0.1:3002`，首次访问按提示注册本地账号。Windows 用户也可以直接下载 Release 里的安装包，不需要 Node.js。
 
 聊天功能需要本机安装并登录 Claude Code CLI，或者在 CC Switch 里配好一个可用的供应商。会话、项目与用量都来自本机，仓库里不包含任何用户数据。
 
@@ -86,6 +96,14 @@ SERVER_PORT=3002 node dist-server/server/index.js
 ## 桌面应用
 
 仓库包含 Electron 38 与 electron-builder 的打包配置。应用会把服务端和运行时依赖一起装进去，启动即运行，不依赖本机 Node。
+
+桌面版额外提供：
+
+- **内置 Claude Code CLI**：安装包带着 `claude.exe`，没装过 Claude Code 的机器也能直接对话和开终端。
+- **截图上传**：输入框旁的相机按钮调用系统截图工具，截完自动变成附件；截图时会先隐藏应用窗口，避免拍到界面。
+- **自动检查更新**：设置页「关于」定期请求 GitHub Releases，发现新版本给出下载链接。
+
+多平台安装包由 `.github/workflows/build-desktop.yml` 构建：推送 `v*` 标签时，GitHub Actions 分别在 Windows、macOS（arm64 与 x64）和 Linux 上打包，并把安装包附到对应的 Release。
 
 ```bash
 npm run build

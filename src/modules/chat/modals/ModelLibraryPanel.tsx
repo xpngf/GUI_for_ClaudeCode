@@ -499,7 +499,7 @@ export default function ModelLibraryPanel({
             <div className="mb-2 flex items-center justify-between gap-3 px-1">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.14em] text-foreground">内置模型</p>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">由 ClaudeGUI 维护，只读</p>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">由 Visual Claude Code 维护，只读</p>
               </div>
               {!builtInModelsHidden && (
                 <Badge variant="secondary" className="rounded-full text-[10px]">{predefinedModels.length}</Badge>

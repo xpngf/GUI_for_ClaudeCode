@@ -26,6 +26,11 @@ if (isCloudCliAppOrigin(window.location)) {
     update: (settings) => ipcRenderer.invoke('cloudcli-desktop:update-desktop-notifications', settings),
     onStateUpdated: onDesktopStateUpdated,
   });
+  // 桌面应用的内置页面（http://127.0.0.1:端口）用它调用系统截图。
+  // 普通浏览器里没有这个对象，输入框因此不会显示截图按钮。
+  contextBridge.exposeInMainWorld('claudeGuiDesktop', {
+    captureScreen: () => ipcRenderer.invoke('claude-gui:capture-screen'),
+  });
 }
 
 if (window.location.protocol === 'file:') {

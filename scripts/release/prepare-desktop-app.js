@@ -104,8 +104,13 @@ function buildDesktopPackageJson(copiedOptionalDependencies) {
         'dist/**',
         'dist-server/**',
         'node_modules/**',
+        '!dist-server/**/*.map',
+        '!node_modules/**/*.map',
         'package.json',
       ],
+      // 只保留中文与英文界面语言包，其余 locale 不进入安装包。
+      electronLanguages: ['zh-CN', 'en-US'],
+      compression: 'maximum',
       protocols: packageJson.build.protocols,
       mac: packageJson.build.mac,
       win: packageJson.build.win,
@@ -138,11 +143,93 @@ async function copyProductionDependencies() {
     maxBuffer: 64 * 1024 * 1024,
   });
 
+  /**
+   * 前端专用的包只服务于 Vite 构建，产物已经打进 dist；服务端从不 require
+   * 它们，复制进安装包只会白白撑大体积。列表由 server 源码的 import 扫描
+   * 得出（见 tools/analyze_server_deps.js）。
+   */
+  const frontend_only_dependencies = new Set([
+    // 只启用 Claude 的构建里用不到 Codex 的平台二进制（win32-x64 一个就 480 MB）。
+    // codex-cli.ts 用 createRequire 动态解析，包不存在时返回 null，不会影响启动。
+    '@openai/codex-win32-x64',
+    '@openai/codex-win32-arm64',
+    '@openai/codex-linux-x64',
+    '@openai/codex-linux-arm64',
+    '@openai/codex-darwin-x64',
+    '@openai/codex-darwin-arm64',
+    // 构建与检查工具，运行时不需要。
+    'typescript',
+    'tsx',
+    'react-doctor',
+    '@oxlint/binding-win32-x64-msvc',
+    '@oxlint-tsgolint/win32-x64',
+    'oxlint-tsgolint',
+    'oxlint-plugin-react-doctor',
+    'esbuild',
+    '@esbuild/win32-x64',
+    'lightningcss',
+    'lightningcss-win32-x64-msvc',
+    // mermaid 的传递依赖，随 mermaid 一起排除。
+    '@mermaid-js/parser',
+    'cytoscape',
+    'cytoscape-fcose',
+    '@codemirror/lang-css',
+    '@codemirror/lang-html',
+    '@codemirror/lang-javascript',
+    '@codemirror/lang-json',
+    '@codemirror/lang-markdown',
+    '@codemirror/lang-python',
+    '@codemirror/merge',
+    '@codemirror/theme-one-dark',
+    '@replit/codemirror-minimap',
+    '@tailwindcss/typography',
+    '@uiw/react-codemirror',
+    '@xterm/addon-clipboard',
+    '@xterm/addon-fit',
+    '@xterm/addon-web-links',
+    '@xterm/addon-webgl',
+    '@xterm/xterm',
+    'class-variance-authority',
+    'clsx',
+    'cmdk',
+    'dompurify',
+    'fuse.js',
+    'i18next',
+    'jszip',
+    'katex',
+    'lucide-react',
+    'mermaid',
+    'react',
+    'react-dom',
+    'react-dropzone',
+    'react-error-boundary',
+    'react-i18next',
+    'react-markdown',
+    'react-router-dom',
+    'react-scan',
+    'react-syntax-highlighter',
+    'rehype-katex',
+    'rehype-raw',
+    'remark-breaks',
+    'remark-gfm',
+    'remark-math',
+    'tailwind-merge',
+  ]);
+
+  function top_level_package(relative_path) {
+    const parts = relative_path.split(path.sep);
+    return parts[0].startsWith('@') ? parts.slice(0, 2).join('/') : parts[0];
+  }
+
   const dependencyPaths = listing
     .split(/\r?\n/)
     .filter(Boolean)
     .slice(1)
-    .filter((entry) => entry.startsWith(path.join(rootDir, 'node_modules')));
+    .filter((entry) => entry.startsWith(path.join(rootDir, 'node_modules')))
+    .filter((entry) => {
+      const relative_path = path.relative(path.join(rootDir, 'node_modules'), entry);
+      return !frontend_only_dependencies.has(top_level_package(relative_path));
+    });
 
   // 先拷浅层目录，再拷嵌套目录，避免父目录覆盖子目录。
   dependencyPaths.sort((left, right) => left.length - right.length);

@@ -270,17 +270,28 @@ function buildShellCommand(
     : '';
   const theme = buildClaudeThemeLaunch(readColorScheme(message.colorScheme), projectPath);
   const launchFlags = `${bypassFlag}${theme.flag}`;
+  // Windows 上 npm 全局安装同时提供 claude.cmd 和 claude.ps1。PowerShell 会优先
+  // 解析到 claude.ps1，而本机执行策略禁止运行脚本，于是启动直接失败。显式写
+  // claude.cmd 走批处理入口，不经过执行策略；PATH 里没有时仍回退到 claude。
+  //
+  // 桌面应用会把随包内置的 claude.exe 通过 CLAUDE_GUI_CLAUDE_PATH 传进来，
+  // 这时优先用它，没装过 Claude Code 的机器也能直接开终端。PowerShell 执行
+  // 带引号的程序路径需要调用运算符 &。
+  const bundled_claude = process.env.CLAUDE_GUI_CLAUDE_PATH?.trim();
+  const claude_bin = bundled_claude
+    ? (os.platform() === 'win32' ? `& "${bundled_claude}"` : `"${bundled_claude}"`)
+    : (os.platform() === 'win32' ? 'claude.cmd' : 'claude');
   if (resumeSessionId) {
     const command = os.platform() === 'win32'
-      ? `claude --resume "${resumeSessionId}"${launchFlags}; if ($LASTEXITCODE -ne 0) { claude${launchFlags} }`
-      : `claude --resume "${resumeSessionId}"${launchFlags} || claude${launchFlags}`;
+      ? `${claude_bin} --resume "${resumeSessionId}"${launchFlags}; if ($LASTEXITCODE -ne 0) { ${claude_bin}${launchFlags} }`
+      : `${claude_bin} --resume "${resumeSessionId}"${launchFlags} || ${claude_bin}${launchFlags}`;
     return { command, claudeFollowsAppTheme: theme.followsAppTheme };
   }
   if (initialCommand) {
     // A caller's own command (e.g. `claude /login`) is launched as given.
     return otherProgram(initialCommand);
   }
-  return { command: `claude${launchFlags}`, claudeFollowsAppTheme: theme.followsAppTheme };
+  return { command: `${claude_bin}${launchFlags}`, claudeFollowsAppTheme: theme.followsAppTheme };
 }
 
 // Claude Code's built-in theme ids (the `/theme` picker of CLI 2.1.280). A

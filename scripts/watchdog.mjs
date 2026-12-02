@@ -1,5 +1,5 @@
 /**
- * ClaudeGUI 看门狗。
+ * Visual Claude Code 看门狗。
  *
  * 判断顺序：
  * 1. /health 正常 -> 什么都不做。

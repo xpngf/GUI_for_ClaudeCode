@@ -705,6 +705,24 @@ export function useChatComposerState({
     setAttachmentRejections([]);
   }, []);
 
+  // 桌面应用里调用系统截图（ms-screenclip），把截到的图当作普通附件塞进输入框。
+  // 浏览器里没有这个桥，调用会直接返回。
+  const captureScreenAttachment = useCallback(async () => {
+    const bridge = (window as any).claudeGuiDesktop;
+    if (!bridge || typeof bridge.captureScreen !== 'function') return;
+    try {
+      const data_url = await bridge.captureScreen();
+      if (typeof data_url !== 'string' || !data_url.startsWith('data:image/')) return;
+      const response = await fetch(data_url);
+      const blob = await response.blob();
+      const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
+      const file = new File([blob], `screenshot-${stamp}.png`, { type: blob.type || 'image/png' });
+      handleAttachmentFiles([file]);
+    } catch (error) {
+      console.warn('Screen capture failed:', error);
+    }
+  }, [handleAttachmentFiles]);
+
   const handlePaste = useCallback(
     (event: ClipboardEvent<HTMLTextAreaElement>) => {
       const items = Array.from(event.clipboardData.items);
@@ -1929,6 +1947,7 @@ export function useChatComposerState({
     getInputProps,
     isDragActive,
     openAttachmentPicker: open,
+    captureScreenAttachment,
     handleSubmit,
     handleSendMenuChoice,
     backgroundSendPrompt,

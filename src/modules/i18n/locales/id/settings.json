@@ -463,7 +463,7 @@
       "versionUnavailable": "Versi tidak dapat dibaca",
       "updateAvailable": "Pembaruan tersedia: v{{version}}",
       "upToDate": "Sudah terbaru",
-      "bundled": "Disertakan bersama ClaudeGUI dan diperbarui bersamanya.",
+      "bundled": "Disertakan bersama Visual Claude Code dan diperbarui bersamanya.",
       "platform": "Dikelola oleh platform hosting.",
       "updateTo": "Perbarui ke v{{version}}",
       "runUpdater": "Jalankan pembaru",
@@ -623,7 +623,7 @@
     },
     "managed": {
       "badge": "Dikelola",
-      "hint": "Dikelola oleh ClaudeGUI."
+      "hint": "Dikelola oleh Visual Claude Code."
     },
     "help": {
       "title": "Tentang MCP Codex",
@@ -655,7 +655,7 @@
     "docs": "Dokumentasi",
     "sections": {
       "officialTitle": "Plugin Resmi",
-      "officialDescription": "Dikelola oleh tim ClaudeGUI dan siap langsung diinstal.",
+      "officialDescription": "Dikelola oleh tim Visual Claude Code dan siap langsung diinstal.",
       "unofficialTitle": "Plugin Lainnya",
       "unofficialDescription": "Plugin dan integrasi tidak resmi dari pengguna lain. Tinjau kode sumber sebelum menginstal."
     },
@@ -678,9 +678,9 @@
       "install": "Instal"
     },
     "prismCloudCLI": {
-      "name": "PRISM ClaudeGUI",
+      "name": "PRISM Visual Claude Code",
       "badge": "tidak resmi",
-      "description": "Intelijen sesi untuk Claude Code di dalam ClaudeGUI. Lihat penyebab penggunaan token tinggi tanpa meninggalkan browser.",
+      "description": "Intelijen sesi untuk Claude Code di dalam Visual Claude Code. Lihat penyebab penggunaan token tinggi tanpa meninggalkan browser.",
       "install": "Instal"
     },
     "sessionManagerPlugin": {
@@ -882,7 +882,7 @@
   "mcpTeamCard": {
     "title": "Konfigurasi MCP Tim",
     "description": "Bagikan konfigurasi server MCP di seluruh tim. Semua anggota tetap tersinkron otomatis.",
-    "proLink": "Tersedia dengan ClaudeGUI Pro"
+    "proLink": "Tersedia dengan Visual Claude Code Pro"
   },
   "mcpServersAddErrors": {
     "loadFailedProvider": "Gagal memuat server MCP {{provider}}",
@@ -899,15 +899,15 @@
     "tagline": "Antarmuka asisten coding AI open source",
     "starOnGitHub": "Beri Bintang di GitHub",
     "docs": "Dokumentasi",
-    "hostedTitle": "Coba ClaudeGUI Hosted",
+    "hostedTitle": "Coba Visual Claude Code Hosted",
     "hostedDescription": "Kolaborasi tim, konfigurasi MCP bersama, sinkronisasi pengaturan antar-environment, dan infrastruktur terkelola.",
     "learnMore": "Pelajari lebih lanjut",
-    "proFeaturesTitle": "Fitur ClaudeGUI Pro",
+    "proFeaturesTitle": "Fitur Visual Claude Code Pro",
     "syncSettingsTitle": "Sinkronkan Pengaturan",
     "syncSettingsDescription": "Jaga preferensi, konfigurasi MCP, dan tema tetap sinkron di semua environment.",
     "teamManagementTitle": "Manajemen Tim",
     "teamManagementDescription": "Banyak pengguna, akses berbasis peran, dan proyek bersama untuk tim.",
     "licensed": "Dilisensikan di bawah AGPL-3.0",
-    "proCta": "Tersedia dengan ClaudeGUI Pro"
+    "proCta": "Tersedia dengan Visual Claude Code Pro"
   }
 }

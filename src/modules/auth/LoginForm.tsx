@@ -7,6 +7,7 @@ import { useAuth } from '@/modules/auth/context/AuthContext';
 import AuthErrorAlert from '@/modules/auth/AuthErrorAlert';
 import AuthInputField from '@/modules/auth/AuthInputField';
 import AuthScreenLayout from '@/modules/auth/AuthScreenLayout';
+import SetupForm from '@/modules/auth/SetupForm';
 
 type LoginFormState = {
   username: string;
@@ -31,6 +32,7 @@ export default function LoginForm() {
   const [formState, setFormState] = useState<LoginFormState>(initialState);
   const [errorMessage, setErrorMessage] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [is_registering, setIsRegistering] = useState(false);
 
   const updateField = useCallback((field: keyof LoginFormState, value: string) => {
     setFormState((previous) => ({ ...previous, [field]: value }));
@@ -56,6 +58,11 @@ export default function LoginForm() {
     },
     [formState.password, formState.username, login, t],
   );
+
+  // 登录页直接提供注册入口，不再只限于首次启动。
+  if (is_registering) {
+    return <SetupForm onBackToLogin={() => setIsRegistering(false)} />;
+  }
 
   return (
     <AuthScreenLayout
@@ -104,6 +111,14 @@ export default function LoginForm() {
           )}
         </button>
       </form>
+
+      <button
+        type="button"
+        onClick={() => setIsRegistering(true)}
+        className="mt-5 w-full text-center text-sm text-muted-foreground transition-colors hover:text-primary"
+      >
+        {t('login.switchToRegister')}
+      </button>
     </AuthScreenLayout>
   );
 }

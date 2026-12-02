@@ -469,7 +469,7 @@
       "versionUnavailable": "无法读取版本",
       "updateAvailable": "有可用更新：v{{version}}",
       "upToDate": "已是最新",
-      "bundled": "随 ClaudeGUI 一起提供，并随其一起更新。",
+      "bundled": "随 Visual Claude Code 一起提供，并随其一起更新。",
       "platform": "由托管平台管理。",
       "updateTo": "更新到 v{{version}}",
       "runUpdater": "运行更新程序",
@@ -642,7 +642,7 @@
     },
     "managed": {
       "badge": "已托管",
-      "hint": "由 ClaudeGUI 管理。"
+      "hint": "由 Visual Claude Code 管理。"
     },
     "help": {
       "title": "关于 Codex MCP",
@@ -674,7 +674,7 @@
     "docs": "文档",
     "sections": {
       "officialTitle": "官方插件",
-      "officialDescription": "由 ClaudeGUI 团队维护，可直接安装。",
+      "officialDescription": "由 Visual Claude Code 团队维护，可直接安装。",
       "unofficialTitle": "其他插件",
       "unofficialDescription": "来自其他用户的非官方插件和集成。安装前请审查源代码。"
     },
@@ -697,9 +697,9 @@
       "install": "安装"
     },
     "prismCloudCLI": {
-      "name": "PRISM ClaudeGUI",
+      "name": "PRISM Visual Claude Code",
       "badge": "非官方",
-      "description": "ClaudeGUI 内的 Claude Code 会话智能分析。无需离开浏览器即可了解会话为何消耗大量 Token。",
+      "description": "Visual Claude Code 内的 Claude Code 会话智能分析。无需离开浏览器即可了解会话为何消耗大量 Token。",
       "install": "安装"
     },
     "sessionManagerPlugin": {
@@ -920,7 +920,7 @@
   "mcpTeamCard": {
     "title": "团队 MCP 配置",
     "description": "与团队共享 MCP 服务器配置，所有成员的配置都会自动同步。",
-    "proLink": "ClaudeGUI Pro 专享"
+    "proLink": "Visual Claude Code Pro 专享"
   },
   "mcpServersAddErrors": {
     "loadFailedProvider": "加载 {{provider}} MCP 服务器失败",
@@ -937,15 +937,15 @@
     "tagline": "开源 AI 编程助手界面",
     "starOnGitHub": "在 GitHub 上点亮 Star",
     "docs": "文档",
-    "hostedTitle": "试用 ClaudeGUI 托管版",
+    "hostedTitle": "试用 Visual Claude Code 托管版",
     "hostedDescription": "团队协作、共享 MCP 配置、跨环境设置同步，以及托管基础设施。",
     "learnMore": "了解更多",
-    "proFeaturesTitle": "ClaudeGUI Pro 功能",
+    "proFeaturesTitle": "Visual Claude Code Pro 功能",
     "syncSettingsTitle": "设置同步",
     "syncSettingsDescription": "在所有环境中同步您的偏好设置、MCP 配置和主题。",
     "teamManagementTitle": "团队管理",
     "teamManagementDescription": "为团队提供多用户支持、基于角色的访问控制和共享项目。",
     "licensed": "采用 AGPL-3.0 许可证",
-    "proCta": "ClaudeGUI Pro 专享"
+    "proCta": "Visual Claude Code Pro 专享"
   }
 }

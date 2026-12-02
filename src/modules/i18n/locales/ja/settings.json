@@ -417,7 +417,7 @@
       "versionUnavailable": "バージョンを取得できませんでした",
       "updateAvailable": "アップデートあり: v{{version}}",
       "upToDate": "最新です",
-      "bundled": "ClaudeGUI に同梱されており、ClaudeGUI と一緒に更新されます。",
+      "bundled": "Visual Claude Code に同梱されており、Visual Claude Code と一緒に更新されます。",
       "platform": "ホスティングプラットフォームが管理しています。",
       "updateTo": "v{{version}} に更新",
       "runUpdater": "アップデーターを実行",

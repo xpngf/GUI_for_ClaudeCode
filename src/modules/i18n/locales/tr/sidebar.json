@@ -20,7 +20,7 @@
     "runClaudeCli": "Başlamak için bir proje dizininde Claude CLI çalıştır"
   },
   "app": {
-    "title": "ClaudeGUI",
+    "title": "Visual Claude Code",
     "subtitle": "AI kodlama asistanı arayüzü"
   },
   "sessions": {

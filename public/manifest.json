@@ -1,7 +1,7 @@
 {
-  "name": "CloudCLI UI",
-  "short_name": "CloudCLI UI",
-  "description": "CloudCLI UI web application",
+  "name": "Visual Claude Code",
+  "short_name": "Visual Claude Code",
+  "description": "Visual Claude Code web application",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",

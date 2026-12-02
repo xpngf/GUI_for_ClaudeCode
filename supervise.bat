@@ -1,9 +1,9 @@
 @echo off
-rem ClaudeGUI supervisor: restart node when it exits, log the exit code
+rem Visual Claude Code supervisor: restart node when it exits, log the exit code
 set SERVER_PORT=3002
 set HOST=127.0.0.1
 set ENABLED_PROVIDERS=claude
-cd /d "D:\Desktop\fight\ClaudeGUI"
+cd /d "D:\Desktop\fight\Visual Claude Code"
 
 if not exist logs mkdir logs
 

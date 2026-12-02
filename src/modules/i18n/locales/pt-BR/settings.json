@@ -463,7 +463,7 @@
       "versionUnavailable": "Não foi possível ler a versão",
       "updateAvailable": "Atualização disponível: v{{version}}",
       "upToDate": "Atualizada",
-      "bundled": "Vem com o ClaudeGUI e é atualizada junto com ele.",
+      "bundled": "Vem com o Visual Claude Code e é atualizada junto com ele.",
       "platform": "Gerenciada pela plataforma de hospedagem.",
       "updateTo": "Atualizar para v{{version}}",
       "runUpdater": "Executar atualizador",
@@ -636,7 +636,7 @@
     },
     "managed": {
       "badge": "Gerenciado",
-      "hint": "Gerenciado pelo ClaudeGUI."
+      "hint": "Gerenciado pelo Visual Claude Code."
     },
     "help": {
       "title": "Sobre MCP do Codex",
@@ -668,7 +668,7 @@
     "docs": "Docs",
     "sections": {
       "officialTitle": "Plugins oficiais",
-      "officialDescription": "Mantidos pela equipe do ClaudeGUI e prontos para instalação direta.",
+      "officialDescription": "Mantidos pela equipe do Visual Claude Code e prontos para instalação direta.",
       "unofficialTitle": "Outros plugins",
       "unofficialDescription": "Plugins e integrações não oficiais de outros usuários. Revise o código-fonte antes de instalar."
     },
@@ -691,9 +691,9 @@
       "install": "Instalar"
     },
     "prismCloudCLI": {
-      "name": "PRISM ClaudeGUI",
+      "name": "PRISM Visual Claude Code",
       "badge": "não oficial",
-      "description": "Inteligência de sessão para o Claude Code, dentro do ClaudeGUI. Veja por que suas sessões estão queimando tokens sem sair do navegador.",
+      "description": "Inteligência de sessão para o Claude Code, dentro do Visual Claude Code. Veja por que suas sessões estão queimando tokens sem sair do navegador.",
       "install": "Instalar"
     },
     "sessionManagerPlugin": {
@@ -910,7 +910,7 @@
   "mcpTeamCard": {
     "title": "Configs MCP da equipe",
     "description": "Compartilhe configurações de servidores MCP com sua equipe. Todos ficam em sincronia automaticamente.",
-    "proLink": "Disponível com ClaudeGUI Pro"
+    "proLink": "Disponível com Visual Claude Code Pro"
   },
   "mcpServersAddErrors": {
     "loadFailedProvider": "Falha ao carregar servidores MCP do {{provider}}",
@@ -927,15 +927,15 @@
     "tagline": "Interface de assistente de codificação com IA de código aberto",
     "starOnGitHub": "Dar estrela no GitHub",
     "docs": "Docs",
-    "hostedTitle": "Experimente o ClaudeGUI hospedado",
+    "hostedTitle": "Experimente o Visual Claude Code hospedado",
     "hostedDescription": "Colaboração em equipe, configs MCP compartilhados, sincronização de configurações entre ambientes e infraestrutura gerenciada.",
     "learnMore": "Saiba mais",
-    "proFeaturesTitle": "Recursos do ClaudeGUI Pro",
+    "proFeaturesTitle": "Recursos do Visual Claude Code Pro",
     "syncSettingsTitle": "Sincronizar configurações",
     "syncSettingsDescription": "Mantenha suas preferências, configs MCP e tema em sincronia em todos os seus ambientes.",
     "teamManagementTitle": "Gerenciamento de equipe",
     "teamManagementDescription": "Múltiplos usuários, acesso baseado em funções e projetos compartilhados para sua equipe.",
     "licensed": "Licenciado sob AGPL-3.0",
-    "proCta": "Disponível com ClaudeGUI Pro"
+    "proCta": "Disponível com Visual Claude Code Pro"
   }
 }

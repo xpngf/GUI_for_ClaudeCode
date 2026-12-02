@@ -6,7 +6,7 @@
  * 一路提到共同父组件。项目里已有同样的做法（见 shared/authToken.ts）。
  */
 
-export const OPEN_FILE_EVENT = 'claudegui:open-file';
+export const OPEN_FILE_EVENT = 'visualclaudecode:open-file';
 
 export type OpenFileEventDetail = {
   path: string;
