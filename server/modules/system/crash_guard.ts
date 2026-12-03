@@ -123,6 +123,11 @@ export function install_crash_guard(): void {
   });
 
   process.on('uncaughtException', (error) => {
+    // stdout 管道断开时（例如桌面端父进程先退出），console 写入会抛 EPIPE。
+    // 这只是日志通道断了，进程状态是好的，不能让它把整个服务带走。
+    if (error && typeof error === 'object' && (error as { code?: string }).code === 'EPIPE') {
+      return;
+    }
     append_log_line(
       crash_log_file,
       `[${new Date().toISOString()}] uncaughtException pid=${process.pid}\n${describe_error(error)}`,
