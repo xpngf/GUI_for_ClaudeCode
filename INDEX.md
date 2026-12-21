@@ -56,15 +56,13 @@ Claude Code 的第三方 Web 图形界面，用于浏览和续接本地 Claude C
 | `src/modules/chat/SimpleLanding.tsx` | 新增。简洁模式的空白新对话页：一句问候、最近 6 个会话、输入框 |
 | `src/modules/chat/composer/ChatComposer.tsx` | 推理强度选择器与高级设置只对专业模式显示 |
 | `src/modules/settings/Settings.tsx`、`SettingsSidebar.tsx` | 按界面模式裁剪设置标签，简洁与正常只留「外观」「关于」 |
-| `src/modules/chat/PengBackground.tsx` | 新增。对话页背景：着色粒子拼成的大鹏剪影在聊天区后方飞行。横飞用 `peng_side.png`、竖飞用 `peng_front.png`，按航向切换；粒子随鼠标轻推开；30fps 上限，页面不可见时暂停；系统开启「减少动态效果」时只画一帧 |
-| `src/assets/peng_front.png`、`peng_side.png` | 新增。企鹅（大鹏）正面与侧面剪影，用作粒子背景的形状来源 |
 | `src/shared/ui/MarqueeText.tsx` | 新增。悬停时缓慢滚动的单行文字：不溢出不动，溢出时按 45 px/s 滚到末尾、停顿、再回位；「减少动态效果」下保持截断 |
 | `src/modules/sidebar/SidebarSessionItem.tsx` | 会话标题改用 `MarqueeText`，长标题在悬停时完整露出；`SidebarRecentConversations.tsx` 同步适配 |
 | `src/modules/chat/ChatMessageRail.tsx` | 新增。对话页右侧中部的消息导航条：每条用户消息一个圆点，悬停左侧浮出开头预览，点击跳转；滚动时高亮当前一轮；少于两轮隐藏，最多保留最近 40 轮，顶部「…」继续加载更早消息 |
 | `src/modules/chat/utils/messageKeys.ts`、`transcript/MessageComponent.tsx` | 消息元素补 `chat-anchor-<锚点>` id，供导航条定位 |
 | `src/modules/chat/hooks/useChatSessionState.ts` | 新增 `revealMessage`：点击尚未渲染的更早消息时先扩大渲染窗口，再滚动过去 |
 | `src/modules/chat/GlowCursor.tsx` | 新增。问候页背景：鼠标拖出一条粉色光带，64 个点链式追随，着色器画胶囊光束并叠加光晕；指针静止超过 `linger` 秒或移出容器后淡出；可选点击光波；按 `theme` 选择加色或普通混合；`prefers-reduced-motion` 下不渲染 |
-| `src/modules/chat/ChatInterface.tsx` | 接入 `PengBackground` 与 `ChatMessageRail`；没有消息时渲染 `SimpleLanding`，背景由 `ShapeGrid` 换成 `GlowCursor` |
+| `src/modules/chat/ChatInterface.tsx` | 接入 `ChatMessageRail`；没有消息时渲染 `SimpleLanding`，问候页背景由 `ShapeGrid` 换成 `GlowCursor`；对话页粒子大鹏背景已移除 |
 | `src/modules/chat/ChatSessionRail.tsx` | 曾经存在的左侧会话轨道，已被 `ChatMessageRail` 取代并删除 |
 | `src/index.css` | 亮色改为纯白底配粉（primary `330 81% 55%`），暗色改为近黑底配靛青（primary `239 84% 67%`）；补充导航玻璃拟态令牌与 `marquee-scroll` 关键帧 |
 | `public/logo*`、`public/favicon*`、`public/icons/*`、`electron/assets/logo-windows.ico` | 图标按粉与靛青双主题重做，原占位图标替换 |
@@ -94,7 +92,7 @@ Claude Code 的第三方 Web 图形界面，用于浏览和续接本地 Claude C
 |---|---|
 | `src/` | 前端源码（React + Vite + Tailwind） |
 | `src/modules/sidebar/` | 左侧栏：项目列表、会话列表、底部工具区 |
-| `src/modules/chat/` | 对话界面与输入框。含消息轨道 `ChatMessageRail`、空白页 `SimpleLanding`、光带背景 `GlowCursor`、粒子背景 `PengBackground` |
+| `src/modules/chat/` | 对话界面与输入框。含消息轨道 `ChatMessageRail`、空白页 `SimpleLanding`、光带背景 `GlowCursor` |
 | `tools/visual-claude-code/` | 安装版补丁脚本与说明：品牌改名、光带着色器修复、EPIPE 兜底、放开任意盘选择，支持 `--revert` 回滚 |
 | `src/shared/uiMode.ts` | 三档界面模式的读写与订阅，以及设置页标签裁剪规则 |
 | `src/shared/ui/` | 通用界面组件，如 `MarqueeText` |
@@ -237,6 +235,6 @@ export ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-b
 - `logs/` 下的服务日志按启动次数累积，没有自动清理；长期运行需要定期清理。
 - 消息轨道只统计用户消息，助手的长回复不产生圆点；超过 40 轮只保留最近 40 个，更早的靠顶部「…」加载。
 - 简洁模式会跳过项目选择，直接进入最近有活动的项目；想换项目要先切回正常或专业模式。
-- 粒子背景限帧 30fps 并在页面不可见时暂停；嫌耗电可把 `ChatInterface` 里 `PengBackground` 那一行去掉。
+- 对话页的粒子大鹏背景已于 2026-12-21 移除，组件与剪影素材一并删除。
 - 问候页的光带背景在系统开启「减少动态效果」时完全不渲染，页面回到纯静态。`ShapeGrid` 已被替换，文件仍留在 `src/modules/chat/` 但没有任何引用。浅色主题下光带曾因输出二次乘 alpha 呈灰黑色，2026-12-03 已改为非预乘输出。
 - 根目录的 `build*.log`、`tc*.log`、`b.log`、`bs.log` 是 11-30 构建与截图调试的临时抓取，已被 `.gitignore` 忽略，可以整批删除。

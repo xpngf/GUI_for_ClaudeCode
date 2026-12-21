@@ -30,7 +30,6 @@ import {
 } from '@/shared/context/SessionProtectionContext';
 import ChatMessagesPane from '@/modules/chat/transcript/ChatMessagesPane';
 import SimpleLanding from '@/modules/chat/SimpleLanding';
-import PengBackground from '@/modules/chat/PengBackground';
 import GlowCursor from '@/modules/chat/GlowCursor';
 import { useTheme } from '@/shared/context/ThemeContext';
 import ChatMessageRail from '@/modules/chat/ChatMessageRail';
@@ -552,7 +551,7 @@ function ChatInterface({
   return (
     <PermissionContext.Provider value={permissionContextValue}>
       <div className="relative flex h-full min-h-0 flex-col">
-        {is_landing_page ? (
+        {is_landing_page && (
           <div className="pointer-events-none absolute inset-0 z-0">
             <GlowCursor
               color={isDarkMode ? '#ec4899' : '#f472b6'}
@@ -565,8 +564,6 @@ function ChatInterface({
               theme={isDarkMode ? 'dark' : 'light'}
             />
           </div>
-        ) : (
-          <PengBackground className="pointer-events-none absolute inset-0 z-0 opacity-40" />
         )}
         <div className="relative z-10 flex h-full min-h-0 flex-col">
         <ChatMessageRail
