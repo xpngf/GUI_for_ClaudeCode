@@ -2,11 +2,9 @@ import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
 import {
   access,
-  lstat,
   mkdir,
   readFile,
   readdir,
-  readlink,
   realpath,
   stat,
   writeFile,
@@ -443,39 +441,50 @@ export async function validateWorkspacePath(requestedPath: string): Promise<Work
       }
     }
 
-    const resolvedWorkspaceRoot = normalizeProjectPath(await realpath(WORKSPACES_ROOT));
+    // 任意盘补丁：原先要求工作区必须位于 WORKSPACES_ROOT（默认家目录）之下，
+    // 在 Windows 上等于只能选 C 盘的用户目录。改为只保留系统目录黑名单，
+    // 任意本地磁盘都可以作为工作区。
+    //
+    // 对 realpath 之后的真实路径再检查一次黑名单，防止通过符号链接指回系统目录。
+    // resolvedPath 已经在上面解析过符号链接，所以不需要单独判断是否链接。
+    for (const forbiddenPath of FORBIDDEN_WORKSPACE_PATHS) {
+      const normalizedForbiddenPath = normalizeProjectPath(forbiddenPath);
+      if (
+        resolvedPath === normalizedForbiddenPath
+        || resolvedPath.startsWith(`${normalizedForbiddenPath}${path.sep}`)
+      ) {
+        // Allow specific user-writable folders under /var.
+        if (
+          normalizedForbiddenPath === '/var'
+          && (resolvedPath.startsWith('/var/tmp') || resolvedPath.startsWith('/var/folders'))
+        ) {
+          continue;
+        }
+
+        return {
+          valid: false,
+          error: `Cannot create workspace in system directory: ${forbiddenPath}`,
+        };
+      }
+    }
+
+    // 放开任意盘之后补上这一条：系统临时目录仍然不能当工作区。
+    // FORBIDDEN_WORKSPACE_PATHS 里只有 Unix 的 /tmp，Windows 的临时目录不在其中，
+    // 而它通常位于家目录之下，所以必须按实际的 os.tmpdir() 判断。
+    let systemTempRoot = normalizeProjectPath(os.tmpdir());
+    try {
+      systemTempRoot = normalizeProjectPath(await realpath(os.tmpdir()));
+    } catch {
+      // 临时目录无法解析（不存在或无权访问）时保留字面值继续判断。
+    }
     if (
-      !resolvedPath.startsWith(`${resolvedWorkspaceRoot}${path.sep}`)
-      && resolvedPath !== resolvedWorkspaceRoot
+      resolvedPath === systemTempRoot
+      || resolvedPath.startsWith(`${systemTempRoot}${path.sep}`)
     ) {
       return {
         valid: false,
-        error: `Workspace path must be within the allowed workspace root: ${WORKSPACES_ROOT}`,
+        error: 'Cannot use the system temporary directory as a workspace location',
       };
-    }
-
-    try {
-      await access(absolutePath);
-      const pathStats = await lstat(absolutePath);
-      if (pathStats.isSymbolicLink()) {
-        const symlinkTarget = await readlink(absolutePath);
-        const resolvedSymlinkPath = path.resolve(path.dirname(absolutePath), symlinkTarget);
-        const realSymlinkPath = await realpath(resolvedSymlinkPath);
-        if (
-          !realSymlinkPath.startsWith(`${resolvedWorkspaceRoot}${path.sep}`)
-          && realSymlinkPath !== resolvedWorkspaceRoot
-        ) {
-          return {
-            valid: false,
-            error: 'Symlink target is outside the allowed workspace root',
-          };
-        }
-      }
-    } catch (error) {
-      const fileError = error as NodeJS.ErrnoException;
-      if (fileError.code !== 'ENOENT') {
-        throw fileError;
-      }
     }
 
     return {

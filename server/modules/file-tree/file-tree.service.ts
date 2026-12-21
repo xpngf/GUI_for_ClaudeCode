@@ -4,6 +4,7 @@ import ignore from 'ignore';
 
 import type {
   FileTreeDirectoryEntry,
+  FileTreeFileSystem,
   FileTreeNode,
   FileTreeServiceDependencies,
   FileTreeServices,
@@ -114,6 +115,53 @@ function expandWorkspacePath(workspaceRoot: string, inputPath: string): string {
     return path.join(workspaceRoot, inputPath.slice(2));
   }
   return inputPath;
+}
+
+/**
+ * 任意盘补丁：盘符根目录条目，形状与 browseWorkspace 返回的文件夹建议一致。
+ */
+type WorkspaceSuggestion = { path: string; name: string; type: 'directory' };
+
+/** 盘符根目录的判定：C:、C:\、C:/ 都算。 */
+const DRIVE_ROOT_PATTERN = /^[A-Za-z]:[\\/]?$/;
+
+// 路径自动补全每敲一个字符就会请求一次父目录，探测 26 个盘符太频繁，
+// 缓存十秒足够，插拔 U 盘也能很快反映出来。
+const DRIVE_ROOT_PROBE_CACHE_MS = 10_000;
+let cachedDriveRoots: { expiresAt: number; entries: WorkspaceSuggestion[] } | null = null;
+
+/**
+ * 任意盘补丁：列出本机可访问的盘符根目录。
+ *
+ * Windows 的目录树没有统一根节点，Node 也没有枚举驱动器的接口，
+ * 所以逐个探测 A: 到 Z:。未插盘的盘符会抛错，直接跳过。
+ */
+async function listAccessibleDriveRoots(fileSystem: FileTreeFileSystem): Promise<WorkspaceSuggestion[]> {
+  if (process.platform !== 'win32') {
+    return [];
+  }
+
+  if (cachedDriveRoots && cachedDriveRoots.expiresAt > Date.now()) {
+    return cachedDriveRoots.entries;
+  }
+
+  const probes = Array.from({ length: 26 }, async (_, index) => {
+    const letter = String.fromCharCode(65 + index);
+    const drivePath = `${letter}:\\`;
+    try {
+      const driveStats = await fileSystem.stat(drivePath);
+      return driveStats.isDirectory()
+        ? { path: drivePath, name: `${letter}:`, type: 'directory' as const }
+        : null;
+    } catch {
+      return null;
+    }
+  });
+
+  const entries = (await Promise.all(probes))
+    .filter((entry): entry is WorkspaceSuggestion => entry !== null);
+  cachedDriveRoots = { expiresAt: Date.now() + DRIVE_ROOT_PROBE_CACHE_MS, entries };
+  return entries;
 }
 
 function createConcurrencyLimiter(maximumConcurrency: number) {
@@ -430,12 +478,25 @@ export function createFileTreeService(dependencies: FileTreeServiceDependencies)
         // The configured workspace root remains the comparison fallback.
       }
 
-      const suggestions = resolvedPath === resolvedWorkspaceRoot
+      const suggestions: WorkspaceSuggestion[] = resolvedPath === resolvedWorkspaceRoot
         ? [
             ...directories.filter((directory) => COMMON_WORKSPACE_DIRECTORY_NAMES.includes(directory.name)),
             ...directories.filter((directory) => !COMMON_WORKSPACE_DIRECTORY_NAMES.includes(directory.name)),
           ]
-        : directories;
+        : [...directories];
+
+      // 任意盘补丁：在工作区根目录或任意盘符根目录下附带所有可访问盘符。
+      // 浏览器从家目录启动，向上最多到盘符根就停住，没有这段就切换不到其他磁盘。
+      const normalizedResolvedPath = path.resolve(resolvedPath);
+      const isAtWorkspaceRoot = normalizedResolvedPath === path.resolve(resolvedWorkspaceRoot);
+      const isAtDriveRoot = DRIVE_ROOT_PATTERN.test(normalizedResolvedPath);
+      if (isAtWorkspaceRoot || isAtDriveRoot) {
+        const driveEntries = await listAccessibleDriveRoots(fileSystem);
+        const otherDrives = driveEntries.filter(
+          (drive) => path.resolve(drive.path) !== normalizedResolvedPath,
+        );
+        suggestions.unshift(...otherDrives);
+      }
 
       return { path: resolvedPath, suggestions };
     },

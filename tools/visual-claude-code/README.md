@@ -1,12 +1,12 @@
 # Visual Claude Code 安装版补丁
 
-对已安装的 Visual Claude Code 桌面版做三类修正。补丁直接改安装目录里的文件，不依赖源码构建，也不需要重新打包。
+对已安装的 Visual Claude Code 桌面版做四类修正。补丁直接改安装目录里的文件，不依赖源码构建，也不需要重新打包。
 
 ## 背景
 
 Visual Claude Code 基于 CloudCLI 的桌面版。外层改了名字，但内部还有大量 CloudCLI 文案没有替换。新会话页的流体背景在浅色主题下会发灰发黑，看起来像一团墨迹。
 
-补丁解决两个现象，另加一道防止本地服务崩溃的兜底。
+补丁解决两个现象，另加一道防止本地服务崩溃的兜底，以及一处放开磁盘选择范围的修正。
 
 ## 问题与根因
 
@@ -45,6 +45,21 @@ outColor = vec4(ink, density);
 
 源码里的崩溃兜底 `crash_guard.ts` 对未捕获异常的处理是记录后退出。补丁在它的 `uncaughtException` 回调开头放行 `EPIPE`，其他异常保持原行为。
 
+### 4. 新建项目只能选 C 盘用户目录
+
+`shared/utils.ts` 里的 `WORKSPACES_ROOT` 默认取 `os.homedir()`，`validateWorkspacePath` 又强制要求工作区路径位于它之下。在 Windows 上，家目录是 `C:\Users\<用户名>`，于是 D 盘、E 盘一律被拒绝，报错为 `Workspace path must be within the allowed workspace root`。
+
+文件夹浏览器同样从家目录起步，`getParentPath` 在 `C:\` 处返回空，向上最多到盘符根，Windows 又没有统一根节点，所以界面上根本切不到其他磁盘。
+
+补丁做两件事：
+
+| 位置 | 修改 |
+|---|---|
+| `dist-server/server/shared/utils.js` | 删掉家目录包含性检查，保留 `FORBIDDEN_WORKSPACE_PATHS` 系统目录黑名单 |
+| `dist-server/server/modules/file-tree/file-tree.service.js` | 在工作区根目录或盘符根目录下，把可访问盘符作为文件夹条目一并返回 |
+
+盘符用逐个探测 `A:` 到 `Z:` 的方式列出，未插盘的盘符会抛错并被跳过，结果缓存十秒。前端零改动，盘符条目按普通文件夹渲染。
+
 ## 源码与安装版的关系
 
 本仓库的源码已经同步修好同样的问题，重新构建不会再退回：
@@ -57,6 +72,8 @@ outColor = vec4(ink, density);
 | `src/modules/chat/utils/pageTitleNotification.ts` | 标签页标题回退值 |
 | `src/modules/mcp/McpServers.tsx` | `Managed by ...` 默认文案 |
 | `server/modules/system/crash_guard.ts` | 放行 EPIPE |
+| `server/shared/utils.ts` | 去掉工作区必须位于家目录之下的限制 |
+| `server/modules/file-tree/file-tree.service.ts` | 文件夹浏览器列出全部可访问盘符 |
 | `electron/*.js`、`electron/launcher/*` | 品牌改名 |
 
 `tools/visual-claude-code/patch.mjs` 是给已经安装的版本用的，不重新构建也能生效。
@@ -70,6 +87,8 @@ outColor = vec4(ink, density);
 | `electron/launcher/index.html` | 窗口标题 |
 | `dist/assets/index-*.js` | 前端品牌常量、文档标题、`Managed by ...` 提示、流体着色器 |
 | `dist-server/server/modules/system/crash_guard.js` | 未捕获异常处理里放行 EPIPE |
+| `dist-server/server/shared/utils.js` | 去掉家目录包含性检查，只保留系统目录黑名单 |
+| `dist-server/server/modules/file-tree/file-tree.service.js` | 工作区根与盘符根列表附带全部可访问盘符 |
 
 `prismCloudCLI` 这类插件标识和第三方 GitHub 地址保持原样，替换会破坏插件加载。
 

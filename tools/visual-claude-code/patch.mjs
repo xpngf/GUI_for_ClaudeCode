@@ -2,10 +2,11 @@
 /**
  * Visual Claude Code 安装版补丁脚本
  *
- * 作用：对已安装的桌面版做三类修改
+ * 作用：对已安装的桌面版做四类修改
  *   1. 品牌改名：把界面里残留的 CloudCLI 文案改成 Visual Claude Code
  *   2. 流体修复：修正浅色主题下鼠标光带发灰发黑的问题
  *   3. EPIPE 兜底：日志管道断开时不让整个本地服务退出
+ *   4. 任意盘：新建项目可以选任意磁盘，文件夹浏览器列出全部盘符
  *
  * 用法：
  *   node patch.mjs                    # 应用补丁（自动查找安装目录）
@@ -74,6 +75,145 @@ const crash_guard_rules = [
   ],
 ];
 
+// 任意盘补丁的第一半：validateWorkspacePath 原来要求工作区必须位于
+// WORKSPACES_ROOT（默认家目录）之下，在 Windows 上等于只能选 C 盘用户目录。
+// 这里删掉这层包含性检查，只保留 FORBIDDEN_WORKSPACE_PATHS 系统目录黑名单。
+const workspace_validation_rules = [
+  [
+    "        const resolvedWorkspaceRoot = normalizeProjectPath(await realpath(WORKSPACES_ROOT));\n"
+      + "        if (!resolvedPath.startsWith(`${resolvedWorkspaceRoot}${path.sep}`)\n"
+      + "            && resolvedPath !== resolvedWorkspaceRoot) {\n"
+      + "            return {\n"
+      + "                valid: false,\n"
+      + "                error: `Workspace path must be within the allowed workspace root: ${WORKSPACES_ROOT}`,\n"
+      + "            };\n"
+      + "        }",
+    "        // [visual-claude-code-patch] 允许任意磁盘作为工作区：只保留系统目录黑名单，\n"
+      + "        // 不再要求路径位于 WORKSPACES_ROOT（默认家目录）之下。\n"
+      + "        const resolvedWorkspaceRoot = normalizeProjectPath(await realpath(WORKSPACES_ROOT));",
+  ],
+  [
+    "                const realSymlinkPath = await realpath(resolvedSymlinkPath);\n"
+      + "                if (!realSymlinkPath.startsWith(`${resolvedWorkspaceRoot}${path.sep}`)\n"
+      + "                    && realSymlinkPath !== resolvedWorkspaceRoot) {\n"
+      + "                    return {\n"
+      + "                        valid: false,\n"
+      + "                        error: 'Symlink target is outside the allowed workspace root',\n"
+      + "                    };\n"
+      + "                }",
+    "                // [visual-claude-code-patch] 符号链接目标同样放开，\n"
+      + "                // 系统目录黑名单已在 realpath 之后的真实路径上检查过。\n"
+      + "                await realpath(resolvedSymlinkPath);",
+  ],
+  // 放开任意盘之后要补回这一条：系统临时目录仍然不能当工作区。
+  // FORBIDDEN_WORKSPACE_PATHS 里只有 Unix 的 /tmp，Windows 的临时目录不在其中，
+  // 而它通常位于家目录之下，必须按实际的 os.tmpdir() 判断。
+  [
+    "        return {\n"
+      + "            valid: true,\n"
+      + "            resolvedPath,\n"
+      + "        };",
+    "        // [visual-claude-code-patch] 系统临时目录仍然不能当工作区。\n"
+      + "        let systemTempRoot = normalizeProjectPath(os.tmpdir());\n"
+      + "        try {\n"
+      + "            systemTempRoot = normalizeProjectPath(await realpath(os.tmpdir()));\n"
+      + "        }\n"
+      + "        catch {\n"
+      + "            // 临时目录无法解析时保留字面值继续判断。\n"
+      + "        }\n"
+      + "        if (resolvedPath === systemTempRoot\n"
+      + "            || resolvedPath.startsWith(`${systemTempRoot}${path.sep}`)) {\n"
+      + "            return {\n"
+      + "                valid: false,\n"
+      + "                error: 'Cannot use the system temporary directory as a workspace location',\n"
+      + "            };\n"
+      + "        }\n"
+      + "        return {\n"
+      + "            valid: true,\n"
+      + "            resolvedPath,\n"
+      + "        };",
+    // 这条同样有插入型锚点，避免重复插入临时目录检查。
+    { skip_if_present: 'systemTempRoot' },
+  ],
+];
+
+// 任意盘补丁的第二半：文件夹浏览器从家目录启动，向上最多到盘符根就停住，
+// Windows 又没有统一根节点，所以原本切不到其他磁盘。
+// 在工作区根目录或任意盘符根目录下，把可访问盘符作为文件夹条目一并返回。
+// Node 没有枚举驱动器的接口，逐个探测 A: 到 Z:，未插盘的盘符直接跳过。
+const drive_probe_helper = [
+  '',
+  'const DRIVE_ROOT_PATTERN = /^[A-Za-z]:[\\\\/]?$/;',
+  '// 路径自动补全每敲一下就会列一次目录，探测二十六个盘符太频繁，缓存十秒。',
+  'const DRIVE_ROOT_PROBE_CACHE_MS = 10000;',
+  'let cachedAccessibleDriveRoots = null;',
+  '/**',
+  ' * [visual-claude-code-patch] 列出本机可访问的盘符根目录。',
+  ' */',
+  'async function listAccessibleDriveRoots(fileSystem) {',
+  "    if (process.platform !== 'win32') {",
+  '        return [];',
+  '    }',
+  '    if (cachedAccessibleDriveRoots && cachedAccessibleDriveRoots.expiresAt > Date.now()) {',
+  '        return cachedAccessibleDriveRoots.entries;',
+  '    }',
+  '    const probes = Array.from({ length: 26 }, async (_, index) => {',
+  '        const letter = String.fromCharCode(65 + index);',
+  '        const drivePath = `${letter}:\\\\`;',
+  '        try {',
+  '            const driveStats = await fileSystem.stat(drivePath);',
+  "            return driveStats.isDirectory()",
+  "                ? { path: drivePath, name: `${letter}:`, type: 'directory' }",
+  '                : null;',
+  '        }',
+  '        catch {',
+  '            return null;',
+  '        }',
+  '    });',
+  '    const entries = (await Promise.all(probes)).filter((entry) => entry !== null);',
+  '    cachedAccessibleDriveRoots = { expiresAt: Date.now() + DRIVE_ROOT_PROBE_CACHE_MS, entries };',
+  '    return entries;',
+  '}',
+  '',
+].join('\n');
+
+const drive_listing_rules = [
+  [
+    '\nfunction expandWorkspacePath(workspaceRoot, inputPath) {',
+    drive_probe_helper + 'function expandWorkspacePath(workspaceRoot, inputPath) {',
+    // 插入型规则：锚点插入后仍然存在，靠这个标记保证只插一次。
+    { skip_if_present: 'listAccessibleDriveRoots' },
+  ],
+  [
+    "            const suggestions = resolvedPath === resolvedWorkspaceRoot\n"
+      + "                ? [\n"
+      + "                    ...directories.filter((directory) => COMMON_WORKSPACE_DIRECTORY_NAMES.includes(directory.name)),\n"
+      + "                    ...directories.filter((directory) => !COMMON_WORKSPACE_DIRECTORY_NAMES.includes(directory.name)),\n"
+      + "                ]\n"
+      + "                : directories;\n"
+      + "            return { path: resolvedPath, suggestions };",
+    "            const suggestions = resolvedPath === resolvedWorkspaceRoot\n"
+      + "                ? [\n"
+      + "                    ...directories.filter((directory) => COMMON_WORKSPACE_DIRECTORY_NAMES.includes(directory.name)),\n"
+      + "                    ...directories.filter((directory) => !COMMON_WORKSPACE_DIRECTORY_NAMES.includes(directory.name)),\n"
+      + "                ]\n"
+      + "                : [...directories];\n"
+      + "            // [visual-claude-code-patch] 在工作区根或盘符根目录附带全部可访问盘符，\n"
+      + "            // 没有这段，文件夹浏览器只能在家目录的子树里移动。\n"
+      + "            const normalizedResolvedPath = path.resolve(resolvedPath);\n"
+      + "            const isAtWorkspaceRoot = normalizedResolvedPath === path.resolve(resolvedWorkspaceRoot);\n"
+      + "            const isAtDriveRoot = DRIVE_ROOT_PATTERN.test(normalizedResolvedPath);\n"
+      + "            if (isAtWorkspaceRoot || isAtDriveRoot) {\n"
+      + "                const driveEntries = await listAccessibleDriveRoots(fileSystem);\n"
+      + "                const otherDrives = driveEntries.filter(\n"
+      + "                    (drive) => path.resolve(drive.path) !== normalizedResolvedPath,\n"
+      + "                );\n"
+      + "                suggestions.unshift(...otherDrives);\n"
+      + "            }\n"
+      + "            return { path: resolvedPath, suggestions };",
+  ],
+];
+
 // 相对安装根目录的路径与各自规则
 const rule_targets = [
   { file: 'electron/main.js', rules: electron_rules },
@@ -86,6 +226,8 @@ const rule_targets = [
   { file: 'electron/launcher/launcher.js', rules: electron_rules },
   { file: 'electron/launcher/index.html', rules: launcher_title_rules },
   { file: 'dist-server/server/modules/system/crash_guard.js', rules: crash_guard_rules },
+  { file: 'dist-server/server/shared/utils.js', rules: workspace_validation_rules },
+  { file: 'dist-server/server/modules/file-tree/file-tree.service.js', rules: drive_listing_rules },
 ];
 
 // ---------- 工具函数 ----------
@@ -115,7 +257,14 @@ function apply_rules(absolute_path, rules, summary) {
   let content = fs.readFileSync(absolute_path, 'utf8');
   const results = [];
 
-  for (const [from, to] of rules) {
+  for (const [from, to, options] of rules) {
+    // 纯插入型规则的锚点在插入后依然存在，重跑会重复插入。
+    // 规则可以带 { skip_if_present: 标记 }，标记已在文件里出现就跳过。
+    if (options && options.skip_if_present && content.includes(options.skip_if_present)) {
+      results.push({ from, to, count: 0, skipped: true });
+      continue;
+    }
+
     const result = replace_text(content, from, to);
     content = result.content;
     results.push({ from, to, count: result.count });

@@ -75,6 +75,8 @@ Claude Code 的第三方 Web 图形界面，用于浏览和续接本地 Claude C
 | `src/modules/mcp/McpServers.tsx` | `Managed by ...` 默认文案改为 Visual Claude Code |
 | `electron/*.js`、`electron/launcher/*` | 主进程与 Launcher 的 CloudCLI 文案改为 Visual Claude Code，`Local CloudCLI` 改为 `Local Server` |
 | `server/modules/system/crash_guard.ts` | 未捕获异常处理放行 EPIPE，避免日志管道断开导致整个服务退出 |
+| `server/shared/utils.ts` | `validateWorkspacePath` 去掉「工作区必须位于 `WORKSPACES_ROOT`（默认家目录）之下」的限制，只保留系统目录黑名单，任意磁盘都能新建项目 |
+| `server/modules/file-tree/file-tree.service.ts` | 新增 `listAccessibleDriveRoots`：在工作区根目录或盘符根目录下返回全部可访问盘符，文件夹浏览器因此能切换到其他磁盘；探测结果缓存十秒 |
 
 一次性脚本放在 `scripts/`：
 
@@ -93,7 +95,7 @@ Claude Code 的第三方 Web 图形界面，用于浏览和续接本地 Claude C
 | `src/` | 前端源码（React + Vite + Tailwind） |
 | `src/modules/sidebar/` | 左侧栏：项目列表、会话列表、底部工具区 |
 | `src/modules/chat/` | 对话界面与输入框。含消息轨道 `ChatMessageRail`、空白页 `SimpleLanding`、光带背景 `GlowCursor`、粒子背景 `PengBackground` |
-| `tools/visual-claude-code/` | 安装版补丁脚本与说明：品牌改名、光带着色器修复、EPIPE 兜底，支持 `--revert` 回滚 |
+| `tools/visual-claude-code/` | 安装版补丁脚本与说明：品牌改名、光带着色器修复、EPIPE 兜底、放开任意盘选择，支持 `--revert` 回滚 |
 | `src/shared/uiMode.ts` | 三档界面模式的读写与订阅，以及设置页标签裁剪规则 |
 | `src/shared/ui/` | 通用界面组件，如 `MarqueeText` |
 | `src/assets/` | 界面用图片，目前是两张企鹅剪影 |
