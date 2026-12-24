@@ -1,4 +1,4 @@
-import { app, BrowserWindow, clipboard, dialog, ipcMain, session, shell } from 'electron';
+import { app, BrowserWindow, clipboard, dialog, globalShortcut, ipcMain, session, shell } from 'electron';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -6,8 +6,9 @@ import { fileURLToPath } from 'node:url';
 import { CloudController } from './cloud.js';
 import { DesktopWindowManager } from './desktopWindow.js';
 import { DesktopNotificationsController } from './desktopNotifications.js';
-import { LocalServerController } from './localServer.js';
+import { LocalServerController, redactDiagnosticText } from './localServer.js';
 import { TabsController } from './tabs.js';
+import { createDesktopUpdater } from './updater.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -30,6 +31,7 @@ let desktopWindow = null;
 let localServer = null;
 let cloud = null;
 let desktopNotifications = null;
+let desktopUpdater = null;
 let isQuitting = false;
 let isRefreshingCloud = false;
 let pendingCloudConnectStartedAt = 0;
@@ -87,7 +89,8 @@ function getCloudState() {
 function getLocalState() {
   return {
     desktopSettings: localServer.getSettings(),
-    localServerRunning: Boolean(localServer.getLocalServerUrl()),
+    localServerRunning: localServer.getServerStatus().state === 'running',
+    localServerStatus: localServer.getServerStatus(),
     localWebUrl: localServer.getLocalServerUrl(),
     shareableWebUrl: localServer.getShareableWebUrl(),
   };
@@ -162,7 +165,11 @@ function syncDesktopState() {
   desktopWindow.buildAppMenu();
   desktopWindow.emitDesktopState();
   if (activeTarget?.kind === 'local' && !localServer?.getLocalServerUrl()) {
-    void desktopWindow.showLocalStartupTarget(localServer.getPendingTarget(), localServer.getStartupLogs())
+    const status = localServer.getServerStatus();
+    void desktopWindow.showLocalStartupTarget(localServer.getPendingTarget(), localServer.getStartupLogs(), {
+      status,
+      error: status.state === 'failed' ? status.lastError : null,
+    })
       .catch((error) => {
         if (isExpectedNavigationAbort(error)) return;
         void showError('Could not update local startup log', error);
@@ -217,7 +224,7 @@ function isCloudAuthRedirect(url) {
 function getDiagnosticsText() {
   const cloudAccount = cloud.getAccount();
   const localState = getLocalState();
-  return JSON.stringify({
+  const raw = JSON.stringify({
     app: APP_NAME,
     version: app.getVersion(),
     electron: process.versions.electron,
@@ -229,9 +236,11 @@ function getDiagnosticsText() {
     activeTarget,
     localServerUrl: localState.localWebUrl,
     localServerPort: localServer.localServerPort,
+    localServerStatus: localState.localServerStatus,
     localWebUrl: localState.localWebUrl,
     shareableWebUrl: localState.shareableWebUrl,
     desktopSettings: localState.desktopSettings,
+    startupLogs: localServer.getStartupLogs(),
     cloudConnected: Boolean(cloudAccount?.apiKey),
     cloudEmail: cloudAccount?.email || null,
     cloudEnvironmentCount: cloud.getEnvironments().length,
@@ -240,6 +249,8 @@ function getDiagnosticsText() {
     cloudAccountPath: getStorePath(),
     controlPlaneUrl: CLOUDCLI_CONTROL_PLANE_URL,
   }, null, 2);
+  // 导出前隐藏凭据、用户路径与会话内容
+  return redactDiagnosticText(raw, { homeDir: app.getPath('home') });
 }
 
 async function copyDiagnostics() {
@@ -374,6 +385,8 @@ async function updateDesktopSetting(key, value) {
 }
 
 async function showEnvironmentPicker() {
+  // 正式版只使用本地模式，不提供云端环境选择
+  if (app.isPackaged) return getDesktopState();
   let environments = cloud.getEnvironments();
   let refreshError = null;
 
@@ -545,6 +558,10 @@ async function runActiveEnvironmentAction(action) {
   }
 }
 
+function getLocalTarget(targetUrl) {
+  return { kind: 'local', name: 'Local Server', url: targetUrl };
+}
+
 async function openLocalInDesktop() {
   const existingTab = tabs.getTab('local');
   if (existingTab && localServer.getLocalServerUrl()) {
@@ -555,11 +572,44 @@ async function openLocalInDesktop() {
   const pendingTarget = localServer.getPendingTarget();
   tabs.upsertTarget(pendingTarget);
   setActiveTarget(pendingTarget);
-  await desktopWindow.showLocalStartupTarget(pendingTarget, localServer.getStartupLogs());
+  await desktopWindow.showLocalStartupTarget(pendingTarget, localServer.getStartupLogs(), {
+    status: localServer.getServerStatus(),
+  });
   desktopWindow.emitDesktopState();
 
-  const target = await localServer.getResolvedTarget();
-  await desktopWindow.showTarget(target);
+  try {
+    const target = await localServer.getResolvedTarget();
+    await desktopWindow.showTarget(target);
+  } catch (error) {
+    // 初始化失败不退出应用：停留在带重试入口的启动页
+    console.error('Local server failed to start:', error);
+    const message = error instanceof Error ? error.message : String(error);
+    await desktopWindow.showLocalStartupTarget(pendingTarget, localServer.getStartupLogs(), {
+      status: localServer.getServerStatus(),
+      error: message,
+    });
+  }
+  return getDesktopState();
+}
+
+/** 手动重试本地服务：取消旧定时器、重置计数，重新探活并打开页面。 */
+async function retryLocalServer() {
+  const pendingTarget = localServer.getPendingTarget();
+  tabs.upsertTarget(pendingTarget);
+  setActiveTarget(pendingTarget);
+  await desktopWindow.showLocalStartupTarget(pendingTarget, localServer.getStartupLogs(), {
+    status: localServer.getServerStatus(),
+  });
+  try {
+    const url = await localServer.retryLocalServer();
+    await desktopWindow.showTarget(getLocalTarget(url));
+  } catch (error) {
+    console.error('Local server retry failed:', error);
+    await desktopWindow.showLocalStartupTarget(pendingTarget, localServer.getStartupLogs(), {
+      status: localServer.getServerStatus(),
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
   return getDesktopState();
 }
 
@@ -720,6 +770,11 @@ function registerProtocolHandler() {
 }
 
 /** 截图工具的截图靠剪贴板回传：记下调用前的指纹，轮询到新图就把它交回去。 */
+const CAPTURE_POLL_INTERVAL_MS = 250;
+const CAPTURE_TIMEOUT_MS = 30_000;
+/** 当前唯一在途的截图任务；并发点击复用同一个 Promise。 */
+let activeScreenCapture = null;
+
 function read_image_fingerprint(image) {
   if (image.isEmpty()) return '';
   const size = image.getSize();
@@ -733,38 +788,78 @@ function read_image_fingerprint(image) {
   return `${size.width}x${size.height}:${bitmap.length}:${(hash >>> 0).toString(16)}`;
 }
 
+/** 取消在途截图任务：停止轮询并让等待方立刻得到 cancelled。 */
+function cancelActiveScreenCapture() {
+  const task = activeScreenCapture;
+  if (!task) return false;
+  task.cancelled = true;
+  task.wake?.();
+  return true;
+}
+
 /**
  * 唤起 Windows 自带的截图工具（Win+Shift+S 那套），用户在屏幕上框选后，
- * 图像会复制进剪贴板。这里等到剪贴板出现变化再返回 dataURL；用户取消或
- * 30 秒内没有新图则返回 null。
+ * 图像会复制进剪贴板。
+ *
+ * 返回 `{ status: 'ok' | 'cancelled' | 'timeout' | 'unsupported' | 'error', dataUrl? }`：
+ * - 取消后立即停止轮询，之后复制进剪贴板的任何图片都不会被本次任务收走；
+ * - 并发点击共享同一个在途任务。
  */
 async function capture_screen_region() {
-  if (process.platform !== 'win32') return null;
+  if (process.platform !== 'win32') return { status: 'unsupported' };
+  if (activeScreenCapture) return activeScreenCapture.promise;
+
   const previous = read_image_fingerprint(clipboard.readImage());
-  try {
-    await shell.openExternal('ms-screenclip:');
-  } catch {
-    return null;
-  }
-  const deadline = Date.now() + 30_000;
-  while (Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, 250));
-    const image = clipboard.readImage();
-    if (!image.isEmpty() && read_image_fingerprint(image) !== previous) {
-      return image.toDataURL();
+  const task = { cancelled: false, wake: null, promise: null };
+  const run = (async () => {
+    try {
+      await shell.openExternal('ms-screenclip:');
+    } catch (error) {
+      return { status: 'error', error: error instanceof Error ? error.message : String(error) };
     }
+    const deadline = Date.now() + CAPTURE_TIMEOUT_MS;
+    while (Date.now() < deadline) {
+      if (task.cancelled) return { status: 'cancelled' };
+      await new Promise((resolve) => {
+        const timer = setTimeout(resolve, CAPTURE_POLL_INTERVAL_MS);
+        task.wake = () => {
+          clearTimeout(timer);
+          resolve();
+        };
+      });
+      task.wake = null;
+      if (task.cancelled) return { status: 'cancelled' };
+      const image = clipboard.readImage();
+      if (!image.isEmpty() && read_image_fingerprint(image) !== previous) {
+        return { status: 'ok', dataUrl: image.toDataURL() };
+      }
+    }
+    return { status: 'timeout' };
+  })();
+  task.promise = run.finally(() => {
+    if (activeScreenCapture === task) activeScreenCapture = null;
+  });
+  activeScreenCapture = task;
+  return task.promise;
+}
+
+function assertDevOnlyFeature(feature) {
+  if (app.isPackaged) {
+    throw new Error(`${feature} is not available in the packaged desktop build.`);
   }
-  return null;
 }
 
 function registerIpcHandlers() {
-  ipcMain.handle('cloudcli-desktop:connect-cloud', async () => ({
-    ...getDesktopState(),
-    connectUrl: await connectCloudAccount(),
-  }));
+  ipcMain.handle('cloudcli-desktop:connect-cloud', async () => {
+    assertDevOnlyFeature('Cloud account');
+    return {
+      ...getDesktopState(),
+      connectUrl: await connectCloudAccount(),
+    };
+  });
 
   // 输入框的截图按钮：先藏起应用窗口，免得它出现在截图里；调起系统截图，
-  // 拿到结果或超时后再把窗口恢复。
+  // 拿到结果、超时或取消后把窗口恢复。Esc 作为全局快捷键触发取消，立即恢复窗口。
   ipcMain.handle('claude-gui:capture-screen', async (event) => {
     const window = BrowserWindow.fromWebContents(event.sender) ?? BrowserWindow.getFocusedWindow();
     const was_visible = Boolean(window && !window.isDestroyed() && window.isVisible());
@@ -772,14 +867,44 @@ function registerIpcHandlers() {
       window.hide();
       await new Promise((resolve) => setTimeout(resolve, 250));
     }
+    let escapeRegistered = false;
+    try {
+      escapeRegistered = globalShortcut.register('Escape', () => {
+        cancelActiveScreenCapture();
+      });
+    } catch {
+      escapeRegistered = false;
+    }
     try {
       return await capture_screen_region();
     } finally {
+      if (escapeRegistered) {
+        try { globalShortcut.unregister('Escape'); } catch { /* ignore */ }
+      }
       if (window && !window.isDestroyed() && was_visible) {
         window.show();
         window.focus();
       }
     }
+  });
+
+  ipcMain.handle('claude-gui:cancel-screen-capture', async () => ({
+    cancelled: cancelActiveScreenCapture(),
+  }));
+
+  // 应用内更新：页面只能查询状态、开始/取消下载与确认安装，不能指定任意地址或命令
+  ipcMain.handle('cloudcli-desktop:updater-state', async () => desktopUpdater?.getState() ?? null);
+  ipcMain.handle('cloudcli-desktop:updater-check', async () => desktopUpdater?.check() ?? null);
+  ipcMain.handle('cloudcli-desktop:updater-download', async () => desktopUpdater?.download() ?? null);
+  ipcMain.handle('cloudcli-desktop:updater-cancel', async () => ({ cancelled: Boolean(desktopUpdater?.cancelDownload()) }));
+  ipcMain.handle('cloudcli-desktop:updater-install', async () => {
+    if (!desktopUpdater) return { ok: false, error: 'Updater is not available' };
+    const result = await desktopUpdater.install();
+    if (result.ok) {
+      // 启动安装包后退出应用，让安装程序完成覆盖升级
+      setTimeout(() => app.quit(), 800);
+    }
+    return result;
   });
 
   ipcMain.handle('cloudcli-desktop:copy-diagnostics', async () => {
@@ -799,15 +924,33 @@ function registerIpcHandlers() {
     return openEnvironmentInDesktop(environment);
   });
   ipcMain.handle('cloudcli-desktop:open-local', async () => openLocalInDesktop());
-  ipcMain.handle('cloudcli-desktop:open-local-web-ui', async () => openLocalWebUi());
+  ipcMain.handle('cloudcli-desktop:retry-local-server', async () => retryLocalServer());
+  ipcMain.handle('cloudcli-desktop:get-local-status', async () => ({
+    ...localServer.getServerStatus(),
+    diagnosticsText: localServer.getDiagnosticsText(),
+  }));
+  ipcMain.handle('cloudcli-desktop:get-desktop-state-diagnostics', async () => getDiagnosticsText());
+  ipcMain.handle('cloudcli-desktop:refresh-local-health', async () => {
+    await localServer.refreshHealth();
+    return getDesktopState();
+  });
+  ipcMain.handle('cloudcli-desktop:open-local-web-ui', async () => {
+    assertDevOnlyFeature('Opening the web UI in a browser');
+    return openLocalWebUi();
+  });
   ipcMain.handle('cloudcli-desktop:refresh-environments', async () => {
+    assertDevOnlyFeature('Cloud environments');
     await refreshCloudEnvironments({ showErrors: true });
     return getDesktopState();
   });
-  ipcMain.handle('cloudcli-desktop:disconnect-cloud', async () => clearCloudAccount());
+  ipcMain.handle('cloudcli-desktop:disconnect-cloud', async () => {
+    assertDevOnlyFeature('Cloud account');
+    return clearCloudAccount();
+  });
   ipcMain.handle('cloudcli-desktop:reload-active-tab', async () => desktopWindow.reloadActiveTab());
   ipcMain.handle('cloudcli-desktop:show-environment-picker', async () => showEnvironmentPicker());
   ipcMain.handle('cloudcli-desktop:show-launcher', async () => {
+    assertDevOnlyFeature('Launcher');
     await desktopWindow.showLauncher();
     return getDesktopState();
   });
@@ -909,8 +1052,10 @@ async function createDesktopWindow() {
       stopEnvironment,
       updateDesktopSetting,
       copyLocalWebUrl,
+      retryLocalServer,
       openNotificationTarget,
     },
+    isPackaged: app.isPackaged,
   });
 
   desktopWindow.createTray();
@@ -962,6 +1107,12 @@ async function bootstrap() {
     appVersion: app.getVersion(),
     onChange: syncDesktopState,
   });
+  desktopUpdater = createDesktopUpdater({
+    currentVersion: app.getVersion(),
+    updatesDir: path.join(app.getPath('userData'), 'updates'),
+    isPackaged: app.isPackaged,
+    onChange: () => syncDesktopState(),
+  });
   cloud = new CloudController({
     storePath: getStorePath(),
     controlPlaneUrl: CLOUDCLI_CONTROL_PLANE_URL,
@@ -990,7 +1141,7 @@ async function bootstrap() {
   registerIpcHandlers();
   registerAppEvents();
   await createDesktopWindow();
-  void refreshCloudEnvironments({ showErrors: false });
+  await openLocalInDesktop();
 }
 
 if (registerSingleInstance()) {

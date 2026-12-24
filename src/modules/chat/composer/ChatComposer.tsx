@@ -75,6 +75,10 @@ type ChatComposerProps = {
   availableModelOptions: ProviderModelOption[];
   onSelectModel: (model: string) => void;
   modelsLoading: boolean;
+  /** 当前项目的显式默认模型；null 表示未设置显式项目偏好。 */
+  projectDefaultModel?: string | null;
+  /** 把当前模型设为项目默认；不提供时不显示该入口。 */
+  onSetProjectDefault?: (model: string) => void;
   tokenBudget: Record<string, unknown> | null;
   onShowTokenUsage: () => void;
   /** Clears the session's context; absent when the session cannot be cleared. */
@@ -125,6 +129,10 @@ type ChatComposerProps = {
   openAttachmentPicker: () => void;
   /** 桌面应用里调用系统截图并附加到输入框；浏览器里不传，按钮不显示。 */
   captureScreenAttachment?: () => void | Promise<void>;
+  /** 截图结果预览：确认后才加入附件，取消后丢弃。 */
+  pendingScreenshot?: { file: File; previewUrl: string } | null;
+  acceptPendingScreenshot?: () => void;
+  dismissPendingScreenshot?: () => void;
   inputHighlightRef: RefObject<HTMLDivElement>;
   renderInputWithMentions: (text: string) => ReactNode;
   textareaRef: RefObject<HTMLTextAreaElement>;
@@ -167,6 +175,8 @@ export default function ChatComposer({
   availableModelOptions,
   onSelectModel,
   modelsLoading,
+  projectDefaultModel = null,
+  onSetProjectDefault,
   tokenBudget,
   onClearContext,
   onShowTokenUsage,
@@ -208,6 +218,9 @@ export default function ChatComposer({
   getInputProps,
   openAttachmentPicker,
   captureScreenAttachment,
+  pendingScreenshot = null,
+  acceptPendingScreenshot,
+  dismissPendingScreenshot,
   inputHighlightRef,
   renderInputWithMentions,
   textareaRef,
@@ -435,7 +448,7 @@ export default function ChatComposer({
           {...getRootProps()}
         >
           {isDragActive && (
-            <div className="absolute inset-0 z-50 flex items-center justify-center rounded-2xl border-2 border-dashed border-primary/50 bg-primary/15">
+            <div className="pointer-events-none absolute inset-0 z-50 flex items-center justify-center rounded-2xl border-2 border-dashed border-primary/50 bg-primary/15">
               <div className="rounded-xl border border-border/30 bg-card p-4 shadow-lg">
                 <svg className="mx-auto mb-2 h-8 w-8 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path
@@ -450,12 +463,39 @@ export default function ChatComposer({
             </div>
           )}
 
-          {(attachmentRejections.length > 0 || attachedFiles.length > 0) && (
+          {(attachmentRejections.length > 0 || attachedFiles.length > 0 || pendingScreenshot) && (
             <PromptInputHeader className="flex flex-col gap-2">
               <AttachmentRejectionNotice
                 rejections={attachmentRejections}
                 onDismiss={onDismissAttachmentRejections}
               />
+              {pendingScreenshot && (
+                <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-muted/40 p-2">
+                  <img
+                    src={pendingScreenshot.previewUrl}
+                    alt={pendingScreenshot.file.name}
+                    className="h-16 w-16 rounded object-cover"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-medium">{pendingScreenshot.file.name}</div>
+                    <div className="text-xs text-muted-foreground">截图已就绪，确认后才会加入附件</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={acceptPendingScreenshot}
+                    className="rounded-lg bg-primary px-2.5 py-1 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+                  >
+                    添加为附件
+                  </button>
+                  <button
+                    type="button"
+                    onClick={dismissPendingScreenshot}
+                    className="rounded-lg bg-muted px-2.5 py-1 text-xs font-medium text-foreground hover:bg-accent"
+                  >
+                    取消
+                  </button>
+                </div>
+              )}
               {attachedFiles.length > 0 && (
                 <div className="rounded-xl bg-muted/40 p-2">
                   <div className="flex flex-wrap gap-2">
@@ -573,6 +613,8 @@ export default function ChatComposer({
               modelOptions={availableModelOptions}
               onSelectModel={onSelectModel}
               modelsLoading={modelsLoading}
+              projectDefaultModel={projectDefaultModel}
+              onSetProjectDefault={onSetProjectDefault}
               show_effort={ui_mode === 'professional'}
             />
 

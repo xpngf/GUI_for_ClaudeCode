@@ -14,6 +14,7 @@ import GitPanelHeader from '@/modules/git-panel/GitPanelHeader';
 import GitRepositoryErrorState from '@/modules/git-panel/GitRepositoryErrorState';
 import GitViewTabs from '@/modules/git-panel/GitViewTabs';
 import ConfirmActionModal from '@/modules/git-panel/modals/ConfirmActionModal';
+import { OperationsView } from '@/modules/operations';
 
 type GitPanelProps = {
   selectedProject: Project | null;
@@ -229,6 +230,10 @@ export default function GitPanel({
               onProjectSelect={onProjectSelect}
               onProjectsRefresh={onProjectsRefresh}
             />
+          )}
+
+          {activeView === 'operations' && (
+            <OperationsView key={selectedProject.fullPath} projectPath={selectedProject.fullPath} />
           )}
 
           {activeView === 'branches' && (

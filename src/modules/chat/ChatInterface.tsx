@@ -30,11 +30,10 @@ import {
 } from '@/shared/context/SessionProtectionContext';
 import ChatMessagesPane from '@/modules/chat/transcript/ChatMessagesPane';
 import SimpleLanding from '@/modules/chat/SimpleLanding';
-import GlowCursor from '@/modules/chat/GlowCursor';
-import { useTheme } from '@/shared/context/ThemeContext';
 import ChatMessageRail from '@/modules/chat/ChatMessageRail';
 import ChatComposer from '@/modules/chat/composer/ChatComposer';
 import CommandResultModal from '@/modules/chat/modals/CommandResultModal';
+import MemoryModal from '@/modules/chat/modals/MemoryModal';
 
 type ChatInterfaceProps = {
   isActive: boolean;
@@ -53,6 +52,10 @@ type ChatInterfaceProps = {
   newSessionTrigger?: number;
   onTaskClick?: (...args: unknown[]) => void;
   onShowAllTasks?: (() => void) | null;
+  /** 分屏中的主窗格；附加窗格不覆盖命令面板的输入收件目标。默认 true。 */
+  isPrimaryPane?: boolean;
+  /** 多窗格时判断 Esc 中止是否归当前窗格处理；未提供时始终处理。 */
+  shouldHandleEscape?: () => boolean;
 };
 
 /**
@@ -76,6 +79,8 @@ function ChatInterface({
   externalMessageUpdate,
   newSessionTrigger,
   onShowAllTasks,
+  isPrimaryPane = true,
+  shouldHandleEscape,
 }: ChatInterfaceProps) {
   const { tasksEnabled, isTaskMasterInstalled } = useTasksSettings();
   const { subscribe, isConnected } = useWebSocket();
@@ -156,10 +161,6 @@ function ChatInterface({
     sessionStore,
   });
 
-  // 空白问候页只有鼠标光带，有过消息的对话页保留企鹅粒子背景。
-  const is_landing_page = chatMessages.length === 0 && !isLoadingSessionMessages;
-  const { isDarkMode } = useTheme();
-
   // 右侧消息导航条需要几轮用户消息才有意义：打开会话时按需往前拉历史，
   // 每 900ms 拉一页（每页 20 条），凑够两轮或者历史翻完就停。
   const rail_seed_at_ref = useRef(0);
@@ -196,6 +197,8 @@ function ChatInterface({
     currentProviderEffortOptions,
     currentProviderModel,
     currentProviderModelOptions,
+    projectDefaultModel,
+    setProjectModelDefault,
     permissionMode,
     pendingPermissionRequests,
     setPendingPermissionRequests,
@@ -310,6 +313,9 @@ function ChatInterface({
     isDragActive,
     openAttachmentPicker,
     captureScreenAttachment,
+    pendingScreenshot,
+    acceptPendingScreenshot,
+    dismissPendingScreenshot,
     handleSubmit,
     handleSendMenuChoice,
     backgroundSendPrompt,
@@ -334,6 +340,8 @@ function ChatInterface({
     isInputFocused,
     commandModalPayload,
     closeCommandModal,
+    memoryModalOpen,
+    closeMemoryModal,
     showCostModal,
     editingAnchorId,
     beginEditMessage,
@@ -428,12 +436,13 @@ function ChatInterface({
     });
   }, [setInput, textareaRef]);
 
-  usePaletteOpsRegister({ insertComposerText });
+  usePaletteOpsRegister(isPrimaryPane ? { insertComposerText } : {});
 
   useEscapeToAbortSession({
     canAbortSession,
     onAbortSession: handleAbortSession,
     composerRef: textareaRef,
+    shouldHandle: shouldHandleEscape,
   });
 
   useEffect(() => {
@@ -509,6 +518,10 @@ function ChatInterface({
   const handleSelectComposerModel = useCallback((model: string) => {
     pickProviderModel(provider, model);
   }, [pickProviderModel, provider]);
+  const handleSetProjectDefaultModel = useCallback((model: string) => {
+    setProjectModelDefault(provider, model)
+      .catch((error) => console.error('Error saving the project default model:', error));
+  }, [provider, setProjectModelDefault]);
 
   const handleSelectComposerEffort = useCallback(async (effort: string) => {
     try {
@@ -551,20 +564,6 @@ function ChatInterface({
   return (
     <PermissionContext.Provider value={permissionContextValue}>
       <div className="relative flex h-full min-h-0 flex-col">
-        {is_landing_page && (
-          <div className="pointer-events-none absolute inset-0 z-0">
-            <GlowCursor
-              color={isDarkMode ? '#ec4899' : '#f472b6'}
-              secondaryColor="#f9a8d4"
-              intensity={isDarkMode ? 1 : 0.9}
-              trailWidth={3}
-              linger={1.4}
-              glow={isDarkMode ? 1 : 0.5}
-              clickBurst
-              theme={isDarkMode ? 'dark' : 'light'}
-            />
-          </div>
-        )}
         <div className="relative z-10 flex h-full min-h-0 flex-col">
         <ChatMessageRail
           messages={chatMessages}
@@ -683,6 +682,8 @@ function ChatInterface({
           availableModelOptions={currentProviderModelOptions}
           onSelectModel={handleSelectComposerModel}
           modelsLoading={providerModelsLoading}
+          projectDefaultModel={projectDefaultModel}
+          onSetProjectDefault={handleSetProjectDefaultModel}
           tokenBudget={tokenBudget}
           onShowTokenUsage={showCostModal}
           onClearContext={supportsContextClearing && (currentSessionId || selectedSession?.id) ? handleClearContextClick : undefined}
@@ -727,6 +728,9 @@ function ChatInterface({
           getInputProps={getInputProps as (...args: unknown[]) => Record<string, unknown>}
           openAttachmentPicker={openAttachmentPicker}
           captureScreenAttachment={captureScreenAttachment}
+          pendingScreenshot={pendingScreenshot}
+          acceptPendingScreenshot={acceptPendingScreenshot}
+          dismissPendingScreenshot={dismissPendingScreenshot}
           inputHighlightRef={inputHighlightRef}
           renderInputWithMentions={renderInputWithMentions}
           textareaRef={textareaRef}
@@ -748,6 +752,15 @@ function ChatInterface({
         </div>
         </div>
       </div>
+
+      {memoryModalOpen && selectedProject?.fullPath && (
+        <MemoryModal
+          workspacePath={selectedProject.fullPath}
+          projectName={selectedProject.displayName}
+          onOpenFile={onFileOpen}
+          onClose={closeMemoryModal}
+        />
+      )}
 
       <CommandResultModal
         payload={commandModalPayload}

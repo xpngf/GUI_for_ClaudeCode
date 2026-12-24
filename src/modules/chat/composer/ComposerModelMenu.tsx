@@ -25,6 +25,10 @@ type ComposerModelMenuProps = {
   modelOptions: ProviderModelOption[];
   onSelectModel: (model: string) => void;
   modelsLoading: boolean;
+  /** 当前项目的显式默认模型；为 null 时表示项目未设置显式偏好。 */
+  projectDefaultModel?: string | null;
+  /** 将当前模型设为项目默认；不提供时不显示该入口。 */
+  onSetProjectDefault?: (model: string) => void;
   /** 简洁模式隐藏推理强度，只留模型选择。 */
   show_effort?: boolean;
 };
@@ -41,6 +45,8 @@ function ComposerModelMenu({
   modelOptions,
   onSelectModel,
   modelsLoading,
+  projectDefaultModel = null,
+  onSetProjectDefault,
   show_effort = true,
 }: ComposerModelMenuProps) {
   const { t } = useTranslation('chat');
@@ -155,13 +161,38 @@ function ComposerModelMenu({
                     <ComposerMenuItem
                       key={option.value}
                       label={option.label || option.value}
+                      description={option.disabled
+                        ? (option.disabledReason || option.description)
+                        : option.description}
                       isSelected={option.value === model}
+                      disabled={Boolean(option.disabled)}
+                      title={option.disabled ? option.disabledReason : undefined}
                       onSelect={() => {
                         onSelectModel(option.value);
                         setIsOpen(false);
                       }}
                     />
                   ))}
+                  {onSetProjectDefault && (
+                    <>
+                      <ComposerMenuSeparator />
+                      <ComposerMenuItem
+                        role="menuitem"
+                        label={projectDefaultModel === model
+                          ? t('composer.projectDefaultIsCurrent', { defaultValue: '已是项目默认模型' })
+                          : t('composer.setProjectDefault', { defaultValue: '设为项目默认' })}
+                        description={t('composer.setProjectDefaultHint', {
+                          defaultValue: '仅影响该项目的新会话；当前会话保持本次选择',
+                        })}
+                        isSelected={false}
+                        disabled={projectDefaultModel === model}
+                        onSelect={() => {
+                          onSetProjectDefault(model);
+                          setIsOpen(false);
+                        }}
+                      />
+                    </>
+                  )}
                 </>
               )}
             </>

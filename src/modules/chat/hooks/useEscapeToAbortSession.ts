@@ -48,6 +48,8 @@ type UseEscapeToAbortSessionArgs = {
   onAbortSession: () => void;
   /** The chat composer, the one text field where Escape stops the turn. */
   composerRef: RefObject<HTMLTextAreaElement>;
+  /** 多窗格时用于判断当前按 Esc 的窗格是否有权中止本次运行（例如仅焦点所在窗格）。 */
+  shouldHandle?: () => boolean;
 };
 
 /**
@@ -64,6 +66,7 @@ export function useEscapeToAbortSession({
   canAbortSession,
   onAbortSession,
   composerRef,
+  shouldHandle,
 }: UseEscapeToAbortSessionArgs) {
   useEffect(() => {
     if (!canAbortSession) {
@@ -77,6 +80,9 @@ export function useEscapeToAbortSession({
       if (isEscapeOwnedElsewhere(event, composerRef.current)) {
         return;
       }
+      if (shouldHandle && !shouldHandle()) {
+        return;
+      }
 
       event.preventDefault();
       onAbortSession();
@@ -86,5 +92,5 @@ export function useEscapeToAbortSession({
     return () => {
       document.removeEventListener('keydown', handleGlobalEscape, { capture: true });
     };
-  }, [canAbortSession, onAbortSession, composerRef]);
+  }, [canAbortSession, onAbortSession, composerRef, shouldHandle]);
 }

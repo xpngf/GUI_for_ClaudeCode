@@ -79,6 +79,16 @@ export type ProviderModelOption = {
   recordId?: number;
   /** True for user-created rows; false for immutable CloudCLI defaults. */
   isCustom?: boolean;
+  /** CC Switch 绑定供应商的稳定标识（仅该来源的选项提供）。 */
+  providerId?: string;
+  /** CC Switch 绑定的模型 ID（仅该来源的选项提供）。 */
+  modelId?: string;
+  /** 供应商显示名（仅该来源的选项提供）。 */
+  providerName?: string;
+  /** 当前不可选（例如供应商被删除或缺少接口地址），选择应被阻止。 */
+  disabled?: boolean;
+  /** 不可选原因，展示给用户。 */
+  disabledReason?: string;
   effort?: {
     default?: string;
     values: {

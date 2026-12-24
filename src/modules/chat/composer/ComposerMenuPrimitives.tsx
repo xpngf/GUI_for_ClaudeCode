@@ -67,6 +67,7 @@ export function ComposerMenuItem({
   className,
   disabled = false,
   destructive = false,
+  title,
 }: {
   label: ReactNode;
   description?: ReactNode;
@@ -80,11 +81,14 @@ export function ComposerMenuItem({
   disabled?: boolean;
   /** Destructive styling (red text) for rows like Stop or Send anyway. Defaults off for the model/permission/schedule menus. */
   destructive?: boolean;
+  /** 悬停提示，用于展示禁用原因等完整文本。 */
+  title?: string;
 }) {
   return (
     <button
       type="button"
       role={role}
+      title={title}
       aria-checked={role === 'menuitemradio' ? isSelected : undefined}
       disabled={disabled}
       aria-disabled={disabled || undefined}

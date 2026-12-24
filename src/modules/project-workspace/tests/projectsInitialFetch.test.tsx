@@ -102,3 +102,13 @@ test('an explicit refresh still reaches the server after the mount fetch', async
 
   assert.equal(projectsResponse.mock.calls.length, 2);
 });
+
+test('startup restores the most recent project without selecting an old session', async () => {
+  const recent = { ...buildProject(), projectId: 'project-2', sessions: [{ id: 'older' }] };
+  projectsResponse.mockResolvedValue({ ok: true, json: async () => [buildProject(), recent] });
+  localStorage.setItem('visual-claude.last-project', recent.projectId);
+  const { result } = await renderProjectsState();
+  await waitFor(() => assert.equal(result.current.selectedProject?.projectId, recent.projectId));
+  assert.equal(result.current.selectedSession, null);
+  assert.equal(result.current.activeTab, 'chat');
+});

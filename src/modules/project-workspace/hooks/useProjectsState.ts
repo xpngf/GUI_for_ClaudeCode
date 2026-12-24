@@ -729,12 +729,25 @@ export function useProjectsState({
     void hydrateProjectTaskMaster(selectedProject.projectId);
   }, [hydrateProjectTaskMaster, selectedProject?.projectId]);
 
-  // Auto-select the project when there is only one, so the user lands on the new session page
+  // Restore a project once, never its previous conversation. A direct session URL wins.
+  const restoredProject = useRef(false);
   useEffect(() => {
-    if (!isLoadingProjects && projects.length === 1 && !selectedProject && !sessionId) {
-      setSelectedProject(projects[0]);
+    if (restoredProject.current || isLoadingProjects || !projects.length) return;
+    restoredProject.current = true;
+    if (sessionId || selectedProject || selectedSession) return;
+    let saved: string | null = null;
+    try { saved = localStorage.getItem('visual-claude.last-project'); } catch { /* Optional storage. */ }
+    const previous = projects.find(project => project.projectId === saved);
+    if (previous || projects.length === 1) {
+      setSelectedProject(previous ?? projects[0]);
+      setActiveTab('chat');
     }
-  }, [isLoadingProjects, projects, selectedProject, sessionId]);
+  }, [isLoadingProjects, projects, selectedProject, selectedSession, sessionId]);
+
+  useEffect(() => {
+    if (!selectedProject?.projectId) return;
+    try { localStorage.setItem('visual-claude.last-project', selectedProject.projectId); } catch { /* Optional storage. */ }
+  }, [selectedProject?.projectId]);
 
   // Realtime sidebar updates. The backend pushes per-session deltas
   // (`session_upserted`) instead of full project snapshots, so each event is

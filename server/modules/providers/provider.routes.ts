@@ -827,6 +827,24 @@ router.get(
   }),
 );
 
+/** 保存项目级显式模型偏好（`default` 表示显式选择「跟随 Claude」）。 */
+router.post(
+  '/:provider/project-selection',
+  asyncHandler(async (req: Request, res: Response) => {
+    const provider = parseProvider(req.params.provider);
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const workspacePath = readOptionalQueryString(body.workspacePath);
+    if (!workspacePath) {
+      throw new AppError('workspacePath is required.', {
+        code: 'WORKSPACE_PATH_REQUIRED',
+        statusCode: 400,
+      });
+    }
+    const model = parseSessionModelPayload(body);
+    res.json(createApiSuccessResponse(providerModelsService.setProjectSelection(provider, workspacePath, model)));
+  }),
+);
+
 // ----------------- Skills routes -----------------
 router.get(
   '/:provider/skills',

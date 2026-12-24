@@ -489,6 +489,8 @@ export const api = {
       }),
     projectSelection: (provider: string, workspacePath: string) =>
       get(`/api/providers/${provider}/project-selection${query({ workspacePath })}`),
+    setProjectSelection: (provider: string, workspacePath: string, model: string) =>
+      post(`/api/providers/${provider}/project-selection`, { workspacePath, model }),
 
     mcpServers: (
       provider: string,
@@ -518,6 +520,14 @@ export const api = {
     // the field entirely, which is what the server expects.
     list: (projectPath: string | undefined) => post('/api/commands/list', { projectPath }),
     execute: (payload: unknown) => post('/api/commands/execute', payload),
+    getMemory: (workspacePath: string) =>
+      get(`/api/commands/memory${query({ workspacePath })}`),
+    saveMemory: (payload: {
+      workspacePath: string;
+      content: string;
+      expectedVersion?: string | null;
+      create?: boolean;
+    }) => post('/api/commands/memory', payload),
   },
 
   // Chat attachments, stored globally under ~/.cloudcli/assets
@@ -665,6 +675,15 @@ export const api = {
 
   system: {
     update: () => post('/api/system/update'),
+    environment: (refresh = false) => get(`/api/system/environment${query({ refresh: refresh ? '1' : undefined })}`),
+  },
+
+  // 操作级文件快照与安全撤销
+  operations: {
+    list: (params: { projectPath?: string; sessionId?: string; limit?: number } = {}) =>
+      get(`/api/operations${query(params)}`),
+    undoPreview: (id: string) => get(`/api/operations/${encodeURIComponent(id)}/undo-preview`),
+    undo: (id: string) => post(`/api/operations/${encodeURIComponent(id)}/undo`),
   },
 };
 

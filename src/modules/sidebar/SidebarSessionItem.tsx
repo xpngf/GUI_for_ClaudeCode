@@ -166,7 +166,26 @@ function SidebarSessionItem({
   };
 
   return (
-    <div className="group relative">
+    <div
+      className="group relative"
+      draggable={!isEditing}
+      onDragStart={(event) => {
+        if (isEditing) {
+          event.preventDefault();
+          return;
+        }
+        // 内部会话拖动使用独立类型，不会被输入框当作文件附件接收
+        event.dataTransfer.setData('application/x-visual-claude-session', JSON.stringify({
+          projectId: project.projectId,
+          sessionId: session.id,
+          summary: session.summary || session.name || session.title || '会话',
+          provider: session.__provider || session.provider || 'claude',
+          projectName: project.displayName || '',
+          projectPath: project.fullPath || project.path || '',
+        }));
+        event.dataTransfer.effectAllowed = 'move';
+      }}
+    >
       {(showAttentionIndicator || showBackgroundIndicator || showRecentIndicator) && (
         <div className="absolute left-0 top-1/2 -translate-x-1 -translate-y-1/2 transform">
           <Tooltip content={indicatorLabel} position="right">

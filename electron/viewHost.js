@@ -10,10 +10,20 @@ function escapeHtml(value) {
     .replace(/"/g, '&quot;');
 }
 
-function buildPlaceholderHtml(title, message, logs = []) {
+function buildPlaceholderHtml(title, message, logs = [], options = {}) {
+  const { error = null, status = null } = options || {};
   const logHtml = logs.length
     ? `<pre>${logs.map(escapeHtml).join('\n')}</pre>`
     : '<pre>Waiting for process output...</pre>';
+  const statusLine = status
+    ? `<div class="status">状态：${escapeHtml(status.state || 'unknown')} · 重试 ${escapeHtml(status.retryCount ?? 0)}/${escapeHtml(status.maxRetries ?? 5)}${status.port ? ` · 端口 ${escapeHtml(status.port)}` : ''}</div>`
+    : '';
+  const errorHtml = error
+    ? `<div class="error"><strong>本地服务启动失败</strong><div>${escapeHtml(error)}</div></div>`
+    : '';
+  const actionsHtml = error
+    ? '<div class="actions"><button id="retry" type="button">重试启动</button><button id="open-diagnostics" type="button" class="secondary">复制诊断信息</button></div>'
+    : '';
   return [
     '<!doctype html><meta charset="utf-8">',
     '<style>',
@@ -22,12 +32,38 @@ function buildPlaceholderHtml(title, message, logs = []) {
     '.shell{height:100%;display:flex;flex-direction:column;gap:16px}',
     '.box{display:flex;align-items:center;gap:10px;color:#d4d4d4;flex:0 0 auto}',
     '.dot{width:8px;height:8px;border-radius:50%;background:#0b60ea;box-shadow:0 0 0 6px rgba(11,96,234,.15)}',
+    '.dot.failed{background:#ef4444;box-shadow:0 0 0 6px rgba(239,68,68,.18)}',
+    '.status{color:#9ca3af;font-size:12px}',
+    '.error{border:1px solid rgba(239,68,68,.5);background:rgba(239,68,68,.08);color:#fecaca;border-radius:10px;padding:12px 14px;font-size:13px;white-space:pre-wrap;user-select:text}',
+    'button{width:max-content;border:0;border-radius:8px;background:#0b60ea;color:#fff;padding:8px 14px;font:inherit;cursor:pointer}',
+    'button:disabled{opacity:.6;cursor:default}',
+    'button.secondary{background:#262626;color:#e5e5e5}',
+    '.actions{display:flex;gap:8px;flex:0 0 auto}',
     'pre{margin:0;flex:1;overflow:auto;border:1px solid #262626;border-radius:10px;background:#050505;color:#d4d4d4;padding:14px;font:12px/1.55 ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;white-space:pre-wrap;user-select:text}',
     '</style>',
     '<div class="shell">',
-    `<div class="box"><span class="dot"></span><span>${escapeHtml(message || `Opening ${title}...`)}</span></div>`,
+    `<div class="box"><span class="dot${error ? ' failed' : ''}"></span><span>${escapeHtml(message || `Opening ${title}...`)}</span></div>`,
+    statusLine,
+    errorHtml,
+    actionsHtml,
     logHtml,
     '</div>',
+    '<script>',
+    '(function(){',
+    '  var api = window.claudeGuiDesktop;',
+    '  var retry = document.getElementById("retry");',
+    '  if (retry) retry.addEventListener("click", function(){',
+    '    retry.disabled = true; retry.textContent = "正在重试…";',
+    '    if (api && typeof api.retryLocalServer === "function") {',
+    '      Promise.resolve(api.retryLocalServer()).catch(function(){ retry.disabled = false; retry.textContent = "重试启动"; });',
+    '    }',
+    '  });',
+    '  var diag = document.getElementById("open-diagnostics");',
+    '  if (diag) diag.addEventListener("click", function(){',
+    '    if (api && typeof api.copyDiagnostics === "function") Promise.resolve(api.copyDiagnostics()).catch(function(){});',
+    '  });',
+    '})();',
+    '</script>',
   ].join('');
 }
 
@@ -270,11 +306,12 @@ export class ViewHost {
     view.__cloudcliLoadedUrl = null;
   }
 
-  async showLocalStartupTarget(tabId, target, logs) {
+  async showLocalStartupTarget(tabId, target, logs, options = {}) {
     const view = this.getOrCreateTabView(tabId);
     if (view.__cloudcliLoadingUrl) return;
     this.attach(view);
-    const html = buildPlaceholderHtml(target.name || this.appName, 'Starting Local Server...', logs);
+    const message = options?.error ? '本地服务启动失败，可点击下方按钮重试' : 'Starting Local Server...';
+    const html = buildPlaceholderHtml(target.name || this.appName, message, logs, options);
     if (view.__cloudcliStartupHtml === html) return;
     await view.webContents.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
     view.__cloudcliStartupHtml = html;

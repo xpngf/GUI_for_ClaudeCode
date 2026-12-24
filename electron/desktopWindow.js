@@ -41,8 +41,11 @@ export class DesktopWindowManager {
     getLocalState,
     actions,
     tabs,
+    isPackaged = false,
   }) {
     this.appName = appName;
+    /** 正式包只保留本地主流程入口；开发模式才展示网页/云端调试入口。 */
+    this.isPackaged = Boolean(isPackaged);
     this.getWindowIconPath = getWindowIconPath;
     this.getLauncherPath = getLauncherPath;
     this.getPreloadPath = getPreloadPath;
@@ -98,9 +101,9 @@ export class DesktopWindowManager {
     await this.viewHost.showTabPlaceholder(tabId, target, message);
   }
 
-  async showLocalStartupTarget(target, logs) {
+  async showLocalStartupTarget(target, logs, options = {}) {
     const tabId = this.tabs.getTabIdForTarget(target);
-    await this.viewHost.showLocalStartupTarget(tabId, target, logs);
+    await this.viewHost.showLocalStartupTarget(tabId, target, logs, options);
   }
 
   async showContentTarget(target) {
@@ -423,16 +426,18 @@ export class DesktopWindowManager {
         submenu: [
           { label: `About ${this.appName}`, role: 'about' },
           { type: 'separator' },
-          {
-            label: 'Show Launcher',
-            accelerator: 'CmdOrCtrl+Shift+L',
-            click: () => void this.showLauncher().catch((error) => this.actions.showError('Could not show launcher', error)),
-          },
-          {
-            label: 'Switch Environment',
-            accelerator: 'CmdOrCtrl+Shift+E',
-            click: () => void this.actions.showEnvironmentPicker().catch((error) => this.actions.showError('Could not switch environment', error)),
-          },
+          ...(this.isPackaged ? [] : [
+            {
+              label: 'Show Launcher',
+              accelerator: 'CmdOrCtrl+Shift+L',
+              click: () => void this.showLauncher().catch((error) => this.actions.showError('Could not show launcher', error)),
+            },
+            {
+              label: 'Switch Environment',
+              accelerator: 'CmdOrCtrl+Shift+E',
+              click: () => void this.actions.showEnvironmentPicker().catch((error) => this.actions.showError('Could not switch environment', error)),
+            },
+          ]),
           {
             label: 'Diagnostics',
             submenu: [
@@ -457,33 +462,37 @@ export class DesktopWindowManager {
       {
         label: 'Environment',
         submenu: [
-          {
-            label: 'Show Launcher',
-            accelerator: 'CmdOrCtrl+Shift+L',
-            click: () => void this.showLauncher().catch((error) => this.actions.showError('Could not show launcher', error)),
-          },
-          {
-            label: 'Switch Environment',
-            accelerator: 'CmdOrCtrl+Shift+E',
-            click: () => void this.actions.showEnvironmentPicker().catch((error) => this.actions.showError('Could not switch environment', error)),
-          },
-          { type: 'separator' },
+          ...(this.isPackaged ? [] : [
+            {
+              label: 'Show Launcher',
+              accelerator: 'CmdOrCtrl+Shift+L',
+              click: () => void this.showLauncher().catch((error) => this.actions.showError('Could not show launcher', error)),
+            },
+            {
+              label: 'Switch Environment',
+              accelerator: 'CmdOrCtrl+Shift+E',
+              click: () => void this.actions.showEnvironmentPicker().catch((error) => this.actions.showError('Could not switch environment', error)),
+            },
+            { type: 'separator' },
+          ]),
           {
             label: 'Open Local Server',
             accelerator: 'CmdOrCtrl+L',
             click: () => void this.actions.openLocalInDesktop().catch((error) => this.actions.showError('Could not open local server', error)),
           },
-          {
-            label: 'Open Local Web UI in Browser',
-            accelerator: 'CmdOrCtrl+Shift+W',
-            click: () => void this.actions.openLocalWebUi().catch((error) => this.actions.showError('Could not open local web UI', error)),
-          },
-          {
-            label: 'Copy Local Web URL',
-            accelerator: 'CmdOrCtrl+Shift+U',
-            click: () => void this.actions.copyLocalWebUrl().catch((error) => this.actions.showError('Could not copy local web URL', error)),
-          },
-          { type: 'separator' },
+          ...(this.isPackaged ? [] : [
+            {
+              label: 'Open Local Web UI in Browser',
+              accelerator: 'CmdOrCtrl+Shift+W',
+              click: () => void this.actions.openLocalWebUi().catch((error) => this.actions.showError('Could not open local web UI', error)),
+            },
+            {
+              label: 'Copy Local Web URL',
+              accelerator: 'CmdOrCtrl+Shift+U',
+              click: () => void this.actions.copyLocalWebUrl().catch((error) => this.actions.showError('Could not copy local web URL', error)),
+            },
+            { type: 'separator' },
+          ]),
           {
             label: 'Keep Local Server Running After Quit',
             type: 'checkbox',
@@ -491,16 +500,18 @@ export class DesktopWindowManager {
             click: (menuItem) => void this.actions.updateDesktopSetting('keepLocalServerRunning', menuItem.checked)
               .catch((error) => this.actions.showError('Could not update desktop setting', error)),
           },
-          {
-            label: 'Allow LAN Access to Local Server',
-            type: 'checkbox',
-            checked: localState.desktopSettings.exposeLocalServerOnNetwork,
-            click: (menuItem) => void this.actions.updateDesktopSetting('exposeLocalServerOnNetwork', menuItem.checked)
-              .catch((error) => this.actions.showError('Could not update desktop setting', error)),
-          },
+          ...(this.isPackaged ? [] : [
+            {
+              label: 'Allow LAN Access to Local Server',
+              type: 'checkbox',
+              checked: localState.desktopSettings.exposeLocalServerOnNetwork,
+              click: (menuItem) => void this.actions.updateDesktopSetting('exposeLocalServerOnNetwork', menuItem.checked)
+                .catch((error) => this.actions.showError('Could not update desktop setting', error)),
+            },
+          ]),
         ],
       },
-      {
+      ...(this.isPackaged ? [] : [{
         label: 'Cloud',
         submenu: [
           {
@@ -524,7 +535,7 @@ export class DesktopWindowManager {
             submenu: remoteItems,
           },
         ],
-      },
+      }]),
       {
         label: 'Edit',
         submenu: [
@@ -578,10 +589,10 @@ export class DesktopWindowManager {
       {
         label: 'Help',
         submenu: [
-        {
-          label: 'Open cloudcli.ai',
-          click: () => void this.actions.openCloudDashboard(),
-        },
+          ...(this.isPackaged ? [] : [{
+            label: 'Open cloudcli.ai',
+            click: () => void this.actions.openCloudDashboard(),
+          }]),
           {
             label: 'Copy Diagnostics',
             click: () => void this.actions.copyDiagnostics(),
@@ -607,30 +618,38 @@ export class DesktopWindowManager {
             label: localState.localServerRunning ? 'Open Local in Visual Claude Code' : 'Start Local in Visual Claude Code',
             click: () => void this.actions.openLocalInDesktop().catch((error) => this.actions.showError('Could not open local server', error)),
           },
+          ...(this.isPackaged ? [] : [
+            {
+              label: 'Open Local in Browser',
+              click: () => void this.actions.openLocalWebUi().catch((error) => this.actions.showError('Could not open local web UI', error)),
+            },
+            {
+              label: 'Copy Local URL',
+              click: () => void this.actions.copyLocalWebUrl().catch((error) => this.actions.showError('Could not copy local web URL', error)),
+            },
+          ]),
           {
-            label: 'Open Local in Browser',
-            click: () => void this.actions.openLocalWebUi().catch((error) => this.actions.showError('Could not open local web UI', error)),
-          },
-          {
-            label: 'Copy Local URL',
-            click: () => void this.actions.copyLocalWebUrl().catch((error) => this.actions.showError('Could not copy local web URL', error)),
+            label: 'Retry Local Server',
+            click: () => void this.actions.retryLocalServer?.().catch((error) => this.actions.showError('Could not retry local server', error)),
           },
         ],
       },
-      {
-        label: 'Cloud Environments',
-        submenu: this.buildTrayEnvironmentSection(),
-      },
-      { type: 'separator' },
-      {
-        label: cloudState.account?.email ? `Connected: ${cloudState.account.email}` : 'Login',
-        click: () => void this.actions.connectCloudAccount().catch((error) => this.actions.showError('Could not connect Visual Claude Code account', error)),
-      },
-      {
-        label: 'Logout Visual Claude Code Account',
-        click: () => void this.actions.clearCloudAccount().catch((error) => this.actions.showError('Could not logout', error)),
-        enabled: Boolean(cloudState.account?.apiKey),
-      },
+      ...(this.isPackaged ? [] : [
+        {
+          label: 'Cloud Environments',
+          submenu: this.buildTrayEnvironmentSection(),
+        },
+        { type: 'separator' },
+        {
+          label: cloudState.account?.email ? `Connected: ${cloudState.account.email}` : 'Login',
+          click: () => void this.actions.connectCloudAccount().catch((error) => this.actions.showError('Could not connect Visual Claude Code account', error)),
+        },
+        {
+          label: 'Logout Visual Claude Code Account',
+          click: () => void this.actions.clearCloudAccount().catch((error) => this.actions.showError('Could not logout', error)),
+          enabled: Boolean(cloudState.account?.apiKey),
+        },
+      ]),
       { type: 'separator' },
       {
         label: `Quit ${this.appName}`,

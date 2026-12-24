@@ -2,14 +2,16 @@ import { createContext, useContext, useEffect, useMemo, useReducer, useRef } fro
 import type { ReactNode } from 'react';
 
 import {
+  hexToHslTriplet,
   readStoredUiPreferences,
+  readableForegroundFor,
   uiPreferencesReducer,
 } from '@/shared/uiPreferences';
-import type { UiPreferenceKey, UiPreferences } from '@/shared/uiPreferences';
+import type { UiPreferenceKey, UiPreferenceValue, UiPreferences } from '@/shared/uiPreferences';
 import { subscribeToUserPreferences, writeUserPreference } from '@/shared/userSettings';
 
 type UiPreferenceActions = {
-  setPreference: (key: UiPreferenceKey, value: boolean) => void;
+  setPreference: (key: UiPreferenceKey, value: UiPreferenceValue) => void;
 };
 
 const UiPreferencesStateContext = createContext<UiPreferences | null>(null);
@@ -58,6 +60,52 @@ export function UiPreferencesProvider({ children }: { children: ReactNode }) {
     lastPersistedRef.current = JSON.stringify(stored);
     dispatch({ type: 'set_many', value: stored });
   }), []);
+
+  // 全局界面字号：只调整根字号，Tailwind 的 rem 单位随之缩放
+  useEffect(() => {
+    const root = document.documentElement;
+    const scale = preferences.uiScale;
+    if (scale && scale !== 100) {
+      root.style.fontSize = `${scale}%`;
+    } else {
+      root.style.fontSize = '';
+    }
+    return () => {
+      root.style.fontSize = '';
+    };
+  }, [preferences.uiScale]);
+
+  // 自定义底色：按当前明暗主题应用对应底色，并派生可读前景色与卡片色
+  useEffect(() => {
+    const root = document.documentElement;
+    const keys = ['--background', '--card', '--foreground', '--card-foreground'];
+    const apply = () => {
+      const isDark = root.classList.contains('dark');
+      const hex = isDark ? preferences.darkBackground : preferences.lightBackground;
+      for (const key of keys) root.style.removeProperty(key);
+      if (!hex) return;
+      const triplet = hexToHslTriplet(hex);
+      if (!triplet) return;
+      root.style.setProperty('--background', triplet);
+      root.style.setProperty('--card', triplet);
+      const fgTriplet = hexToHslTriplet(readableForegroundFor(hex));
+      if (fgTriplet) {
+        root.style.setProperty('--foreground', fgTriplet);
+        root.style.setProperty('--card-foreground', fgTriplet);
+      }
+      // 同步主题色 meta，避免移动端状态栏与底色冲突
+      const themeColorMeta = document.querySelector('meta[name="theme-color"]');
+      if (themeColorMeta) themeColorMeta.setAttribute('content', hex);
+    };
+    apply();
+    // 主题类名变化（明暗切换）时重新应用对应底色
+    const observer = new MutationObserver(apply);
+    observer.observe(root, { attributes: true, attributeFilter: ['class'] });
+    return () => {
+      observer.disconnect();
+      for (const key of keys) root.style.removeProperty(key);
+    };
+  }, [preferences.lightBackground, preferences.darkBackground]);
 
   const actions = useMemo<UiPreferenceActions>(() => ({
     setPreference: (key, value) => dispatch({ type: 'set', key, value }),

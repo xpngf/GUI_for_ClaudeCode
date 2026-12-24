@@ -61,6 +61,15 @@ const customModelsOnlyConfigKey = (provider: LLMProvider): string => (
 );
 
 /**
+ * 项目级显式模型偏好的存储键：按供应商与稳定项目路径存储非敏感的选择令牌
+ * （`default` 或 `ccswitch:<providerId>:<modelId>`）。显式选择「跟随 Claude」
+ * 同样是有效偏好，因此不能把「没有记录」和「记录为 default」混为一谈。
+ */
+const projectModelPreferenceConfigKey = (provider: LLMProvider, projectPath: string): string => (
+  `project_model_selection:${provider}:${projectPath}`
+);
+
+/**
  * Converts a stored custom row into a catalog option.
  *
  * `effort` is emitted in the same shape predefined models use, so the composer
@@ -495,21 +504,60 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
   );
 
   /**
-   * What a new chat in a project starts with: the selection of the provider's
-   * most recently active session there. Nulls mean the project has no answer
-   * and the composer keeps its per-provider default.
+   * What a new chat in a project starts with.
+   *
+   * Precedence: the project's explicit model preference → the selection of the
+   * provider's most recently active session there. An explicit "follow Claude"
+   * preference is stored as `default` and returned as such, so it wins over an
+   * old session's model. Nulls mean the project has no answer and the composer
+   * keeps its per-provider default.
    */
   const resolveProjectSelection = (
     provider: LLMProvider,
     projectPath: string,
-  ): { provider: LLMProvider; model: string | null; effort: string | null; permissionMode: string | null } => {
+  ): {
+    provider: LLMProvider;
+    model: string | null;
+    effort: string | null;
+    permissionMode: string | null;
+    modelSource: 'project' | 'session' | 'default';
+  } => {
+    const explicitModel = settings.get(projectModelPreferenceConfigKey(provider, projectPath))?.trim() || '';
     const row = sessions.getLatestProjectSelection(projectPath, provider);
     return {
       provider,
-      model: row?.model?.trim() || null,
+      model: explicitModel || row?.model?.trim() || null,
       effort: row?.effort?.trim() || null,
       permissionMode: row?.permission_mode?.trim() || null,
+      modelSource: explicitModel ? 'project' : row?.model?.trim() ? 'session' : 'default',
     };
+  };
+
+  /**
+   * Saves the explicit project-level model preference for one provider.
+   * `default` is a valid preference ("follow Claude"), stored as-is.
+   */
+  const setProjectSelection = (
+    provider: LLMProvider,
+    projectPath: string,
+    model: string,
+  ): { provider: LLMProvider; projectPath: string; model: string; modelSource: 'project' } => {
+    const normalizedProjectPath = projectPath.trim();
+    const normalizedModel = model.trim();
+    if (!normalizedProjectPath) {
+      throw new AppError('workspacePath is required.', {
+        code: 'WORKSPACE_PATH_REQUIRED',
+        statusCode: 400,
+      });
+    }
+    if (!normalizedModel) {
+      throw new AppError('model is required.', {
+        code: 'MODEL_REQUIRED',
+        statusCode: 400,
+      });
+    }
+    settings.set(projectModelPreferenceConfigKey(provider, normalizedProjectPath), normalizedModel);
+    return { provider, projectPath: normalizedProjectPath, model: normalizedModel, modelSource: 'project' };
   };
 
   /**
@@ -623,6 +671,7 @@ export const createProviderModelsService = (dependencies: ProviderModelsServiceD
     readSessionPermissionMode,
     hasSession,
     resolveProjectSelection,
+    setProjectSelection,
     resolveSessionModel,
     resolveResumeModel,
   };

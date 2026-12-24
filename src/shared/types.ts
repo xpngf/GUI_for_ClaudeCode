@@ -14,6 +14,16 @@ export type ProviderModelOption = {
   description?: string;
   recordId?: number;
   isCustom?: boolean;
+  /** CC Switch 绑定供应商的稳定标识（仅该来源的选项提供）。 */
+  providerId?: string;
+  /** CC Switch 绑定的模型 ID（仅该来源的选项提供）。 */
+  modelId?: string;
+  /** 供应商显示名（仅该来源的选项提供）。 */
+  providerName?: string;
+  /** 当前不可选（例如供应商被删除或缺少接口地址），选择应被阻止。 */
+  disabled?: boolean;
+  /** 不可选原因，展示给用户。 */
+  disabledReason?: string;
   effort?: {
     default?: string;
     values: {
@@ -769,7 +779,7 @@ type MessageKind =
  */
 export type AttachmentRejection = {
   fileName: string;
-  reason: 'too-large' | 'too-many';
+  reason: 'too-large' | 'too-many' | 'empty';
 };
 
 /** Result payload of the chat `/model` slash command, describing the session's current provider and model plus the model catalog it may switch to, used to populate the command modal's model picker. */
@@ -1087,7 +1097,7 @@ export type FileOpenHandler = (filePath: string, diffInfo?: FileDiffInfo) => voi
 
 
 /** Which tab the git panel is showing (changes, compare, history, branches or worktrees), driving both the tab bar and which data its controller loads. */
-export type GitPanelView = 'changes' | 'compare' | 'history' | 'branches' | 'worktrees';
+export type GitPanelView = 'changes' | 'compare' | 'history' | 'branches' | 'worktrees' | 'operations';
 
 /** Single-letter git status of a changed file (M, A, D, R or U), used to pick its label and badge styling; the Changes tab groups only M/A/D/U, while R (renamed) appears in the Compare tab. */
 export type FileStatusCode = 'M' | 'A' | 'D' | 'R' | 'U';
@@ -2031,3 +2041,18 @@ type TaskStatus =
 
 /** A TaskMaster task's priority; high, medium and low are the known values and the string fallback tolerates anything else TaskMaster emits. */
 type TaskPriority = 'high' | 'medium' | 'low' | string;
+
+// ---------------------------
+//----------------- LOCAL SEASONAL LANDSCAPES ------------
+/** A specific Qingdao illustration, independent of the seasonal overlay. */
+export type CoastScene = 'plaza' | 'beach' | 'laoshan' | 'zhushan' | 'beacon';
+/** The resolved season controls the colour, growth and ambient motion. */
+export type CoastSeason = 'spring' | 'summer' | 'autumn' | 'winter';
+/** Stored per device. Offset advances daily rotation without locking a scene. */
+export type CoastPreferences = {
+  enabled: boolean;
+  scene: CoastScene | 'daily';
+  season: CoastSeason | 'auto';
+  hemisphere: 'north' | 'south' | 'auto';
+  offset: number;
+};

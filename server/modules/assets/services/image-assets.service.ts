@@ -50,6 +50,45 @@ export async function ensureImageAssetsDir(): Promise<string> {
 }
 
 /**
+ * 还原上传文件的 Unicode 显示名。
+ *
+ * multipart 的 filename 字段在 busboy/multer 默认按 latin1 解码，浏览器按 UTF-8
+ * 发送的中文或混合字符会变成「Ã©」这类乱码。仅在字符串全部落在 latin1 范围内，
+ * 且按 latin1→UTF-8 重新解码后没有替换字符时才采用重新解码的结果；已经是正常
+ * Unicode 的名称直接原样保留，禁止对所有名称盲目做二次转码。
+ */
+export function decodeUploadedFilename(raw: string): string {
+  const value = typeof raw === 'string' ? raw : '';
+  if (!value) return '';
+  // 已经是超出 latin1 的 Unicode 字符（如中文），说明解码正确
+  for (const char of value) {
+    if (char.codePointAt(0)! > 0xff) {
+      return value;
+    }
+  }
+  // 没有高位字节时无需处理
+  if (!/[-ÿ]/.test(value)) {
+    return value;
+  }
+  const decoded = Buffer.from(value, 'latin1').toString('utf8');
+  if (!decoded.includes('�') && decoded !== value) {
+    return decoded;
+  }
+  return value;
+}
+
+/** 清洗用于展示和下载的文件名：去路径、去控制字符、限制长度。 */
+export function sanitizeDisplayFilename(raw: string): string {
+  const decoded = decodeUploadedFilename(raw);
+  const base = decoded.split(/[\\/]/).pop() ?? '';
+  // 去掉 C0/C1 控制字符与引号/换行，避免日志或响应头注入
+  const cleaned = base
+    .replace(/[\u0000-\u001f\u007f-\u009f\r\n"]/g, '')
+    .trim();
+  return cleaned.slice(0, 255) || 'file';
+}
+
+/**
  * Maps multer-stored upload files to the attachment records returned to the
  * chat composer. The absolute path is what providers receive and what session
  * history carries back to the UI.
@@ -57,7 +96,7 @@ export async function ensureImageAssetsDir(): Promise<string> {
 export function buildStoredImageRecords(files: UploadedImageFile[]): StoredImageAsset[] {
   const assetsDir = getGlobalImageAssetsDir();
   return files.map((file) => ({
-    name: file.originalname,
+    name: sanitizeDisplayFilename(file.originalname),
     path: toPosixPath(path.join(assetsDir, file.filename)),
     size: file.size,
     mimeType: file.mimetype,

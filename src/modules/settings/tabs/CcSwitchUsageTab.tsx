@@ -36,15 +36,20 @@ type UsageDay = {
   cache_read_tokens: number;
   cache_creation_tokens: number;
   cost_usd: number;
+  source?: 'request_logs' | 'daily_rollups' | 'none';
+  complete?: boolean;
 };
 
 type CcSwitchUsage = {
   available: boolean;
   days: number;
   since: string;
+  until?: string;
   source_updated_at: string | null;
-  totals: Omit<UsageDay, 'date'>;
+  totals: Omit<UsageDay, 'date' | 'source' | 'complete'>;
   daily: UsageDay[];
+  gaps?: Array<{ date: string; reason: string }>;
+  notes?: string[];
 };
 
 type CcSwitchBalance = {
@@ -87,6 +92,81 @@ async function read_api_data<T>(response: Response): Promise<T | null> {
   if (!response.ok) return null;
   const body = await response.json() as { success?: boolean; data?: T };
   return body?.success && body.data ? body.data : null;
+}
+
+/** 悬停详情：输入、输出、缓存、请求数与费用。 */
+function format_day_tooltip(day: UsageDay): string {
+  const cache = day.cache_read_tokens + day.cache_creation_tokens;
+  const lines = [
+    `${day.date}（${day.source === 'daily_rollups' ? '日汇总' : '请求日志'}）`,
+    `请求数：${day.requests.toLocaleString()}`,
+    `输入：${format_tokens(day.input_tokens)} · 输出：${format_tokens(day.output_tokens)}`,
+    `缓存：${format_tokens(cache)}`,
+    `费用：${format_cost(day.cost_usd)}`,
+  ];
+  if (day.complete === false) lines.push('该日数据可能缺失');
+  return lines.join('\n');
+}
+
+/**
+ * 每日 Token 趋势图：仅使用有数据支撑的 daily 行。
+ * 柱高按窗口内最大 token 数归一化，悬停/聚焦显示该日完整指标。
+ */
+function UsageTrendChart({ daily }: { daily: UsageDay[] }) {
+  const [hovered_date, set_hovered_date] = useState<string | null>(null);
+  const max_tokens = Math.max(
+    1,
+    ...daily.map((day) => day.input_tokens + day.output_tokens),
+  );
+  const hovered = daily.find((day) => day.date === hovered_date) ?? null;
+
+  return (
+    <div className="mt-3 rounded-lg border border-border/60 bg-muted/30 p-3">
+      <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+        <span>每日 Token 趋势（输入 + 输出）</span>
+        {hovered && (
+          <span className="text-foreground">
+            {hovered.date} · {hovered.requests.toLocaleString()} 次 · {format_tokens(hovered.input_tokens + hovered.output_tokens)} · {format_cost(hovered.cost_usd)}
+          </span>
+        )}
+      </div>
+      <div className="mt-2 flex h-28 items-end gap-px" role="img" aria-label="每日 Token 趋势图">
+        {daily.map((day) => {
+          const total = day.input_tokens + day.output_tokens;
+          const height_percent = Math.max(total > 0 ? 2 : 0, Math.round((total / max_tokens) * 100));
+          const is_hovered = hovered_date === day.date;
+          return (
+            <div
+              key={day.date}
+              className="relative flex h-full min-w-0 flex-1 cursor-default flex-col justify-end"
+              onMouseEnter={() => set_hovered_date(day.date)}
+              onMouseLeave={() => set_hovered_date(null)}
+              onFocus={() => set_hovered_date(day.date)}
+              onBlur={() => set_hovered_date(null)}
+              tabIndex={0}
+              title={format_day_tooltip(day)}
+              aria-label={format_day_tooltip(day)}
+            >
+              <div
+                className={`w-full rounded-t-sm transition-colors ${
+                  day.complete === false
+                    ? 'bg-amber-400/70'
+                    : is_hovered
+                      ? 'bg-primary'
+                      : 'bg-primary/60'
+                }`}
+                style={{ height: `${height_percent}%` }}
+              />
+            </div>
+          );
+        })}
+      </div>
+      <div className="mt-1 flex justify-between text-[10px] text-muted-foreground">
+        <span>{daily[0]?.date ?? ''}</span>
+        <span>{daily[daily.length - 1]?.date ?? ''}</span>
+      </div>
+    </div>
+  );
 }
 
 export default function CcSwitchUsageTab() {
@@ -282,6 +362,29 @@ export default function CcSwitchUsageTab() {
         )}
 
         {!loading_usage && usage && usage.daily.length > 0 && (
+          <UsageTrendChart daily={usage.daily} />
+        )}
+
+        {usage && usage.gaps && usage.gaps.length > 0 && (
+          <div className="mt-3 rounded-lg border border-amber-400/40 bg-amber-400/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+            <div className="font-medium">数据缺口</div>
+            <ul className="mt-1 list-disc pl-4">
+              {usage.gaps.map((gap) => (
+                <li key={gap.date}>{gap.date}：{gap.reason}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        {usage && usage.notes && usage.notes.length > 0 && (
+          <ul className="mt-2 space-y-0.5 text-[11px] text-muted-foreground">
+            {usage.notes.map((note) => (
+              <li key={note}>· {note}</li>
+            ))}
+          </ul>
+        )}
+
+        {!loading_usage && usage && usage.daily.length > 0 && (
           <div className="mt-3 overflow-x-auto">
             <table className="w-full min-w-[520px] text-sm">
               <thead>
@@ -290,16 +393,28 @@ export default function CcSwitchUsageTab() {
                   <th className="py-1.5 pr-3 text-right font-normal">请求</th>
                   <th className="py-1.5 pr-3 text-right font-normal">输入</th>
                   <th className="py-1.5 pr-3 text-right font-normal">输出</th>
+                  <th className="py-1.5 pr-3 text-right font-normal">缓存</th>
                   <th className="py-1.5 text-right font-normal">费用</th>
                 </tr>
               </thead>
               <tbody>
                 {[...usage.daily].reverse().map((day) => (
                   <tr key={day.date} className="border-b border-border/50 last:border-0">
-                    <td className="py-1.5 pr-3 tabular-nums">{day.date}</td>
+                    <td className="py-1.5 pr-3 tabular-nums">
+                      {day.date}
+                      {day.source === 'daily_rollups' && (
+                        <span className="ml-1.5 rounded bg-muted px-1 text-[10px] text-muted-foreground">汇总</span>
+                      )}
+                      {day.complete === false && (
+                        <span className="ml-1.5 rounded bg-amber-400/20 px-1 text-[10px] text-amber-700 dark:text-amber-300">缺口</span>
+                      )}
+                    </td>
                     <td className="py-1.5 pr-3 text-right tabular-nums">{day.requests.toLocaleString()}</td>
                     <td className="py-1.5 pr-3 text-right tabular-nums">{format_tokens(day.input_tokens)}</td>
                     <td className="py-1.5 pr-3 text-right tabular-nums">{format_tokens(day.output_tokens)}</td>
+                    <td className="py-1.5 pr-3 text-right tabular-nums">
+                      {format_tokens(day.cache_read_tokens + day.cache_creation_tokens)}
+                    </td>
                     <td className="py-1.5 text-right tabular-nums">{format_cost(day.cost_usd)}</td>
                   </tr>
                 ))}

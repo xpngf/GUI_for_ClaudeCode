@@ -1,13 +1,8 @@
-import { MessageSquare } from 'lucide-react';
+import { ChevronDown, FolderOpen, History, MessageSquare } from 'lucide-react';
 
+import { CoastLanding, useCoast } from '@/modules/coast';
+import { useTheme } from '@/shared/context/ThemeContext';
 import type { Project, ProjectSession } from '@/shared/types';
-
-/**
- * 简洁模式的起始页：一个还没开始的新对话。
- *
- * 页面结构就是「一句问候 + 输入框」，下面小字列出可以继续的旧对话。
- * 文案用自己的说法，不照搬其他产品的首页。
- */
 
 type SimpleLandingProps = {
   project: Project;
@@ -33,8 +28,37 @@ function read_session_time(session: ProjectSession): string {
   });
 }
 
+/** Used by ChatInterface to start a blank conversation or resume a recent one. */
 export default function SimpleLanding({ project, onNavigate }: SimpleLandingProps) {
+  const coast = useCoast();
+  const { isDarkMode } = useTheme();
   const sessions = (project.sessions ?? []).slice(0, MAX_RECENT_SESSIONS);
+
+  if (coast.preferences.enabled) {
+    return (
+      <CoastLanding coast={coast} dark={isDarkMode}>
+        <div>
+          <h1>今天，从哪里开始？</h1>
+          <p className="coast-project"><FolderOpen size={16} /><span>{project.displayName}</span></p>
+          {sessions.length > 0 && (
+            <details className="coast-recents" onKeyDown={event => {
+              if (event.key === 'Escape') event.currentTarget.open = false;
+            }}>
+              <summary><History size={14} />最近会话<ChevronDown size={14} /></summary>
+              <div className="coast-history">
+                {sessions.map(session => (
+                  <button key={session.id} type="button" onClick={() => onNavigate?.(session.id)}>
+                    <span className="truncate">{read_session_title(session)}</span>
+                    <small>{read_session_time(session)}</small>
+                  </button>
+                ))}
+              </div>
+            </details>
+          )}
+        </div>
+      </CoastLanding>
+    );
+  }
 
   return (
     <div className="flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-6">

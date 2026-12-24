@@ -37,7 +37,9 @@ const AttachmentRejectionNotice = ({ rejections, onDismiss }: AttachmentRejectio
               <span className="shrink-0">
                 {rejection.reason === 'too-large'
                   ? t('input.attachmentRejected.tooLarge', { maxSize: MAX_CHAT_ATTACHMENT_SIZE_MB })
-                  : t('input.attachmentRejected.tooMany', { maxCount: MAX_CHAT_ATTACHMENT_COUNT })}
+                  : rejection.reason === 'empty'
+                    ? t('input.attachmentRejected.empty', { defaultValue: 'Empty file' })
+                    : t('input.attachmentRejected.tooMany', { maxCount: MAX_CHAT_ATTACHMENT_COUNT })}
               </span>
             </li>
           ))}

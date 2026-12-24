@@ -162,13 +162,15 @@ type ProjectProviderSelection = {
   model: string | null;
   effort: string | null;
   permissionMode: string | null;
+  /** `project` 表示该模型来自显式项目偏好；`session` 表示继承自最近会话。 */
+  modelSource?: 'project' | 'session' | 'default';
 };
 
 type ProjectSelectionField = 'model' | 'effort' | 'permissionMode';
 
 type ProjectSelectionApiResponse = {
   success?: boolean;
-  data?: Partial<Pick<ProjectProviderSelection, ProjectSelectionField>>;
+  data?: Partial<Pick<ProjectProviderSelection, ProjectSelectionField | 'modelSource'>>;
 };
 
 const getSessionSelectionKey = (provider: LLMProvider, sessionId: string): string => (
@@ -688,6 +690,7 @@ export function useChatProviderState({
           model: unlessPicked('model'),
           effort: unlessPicked('effort'),
           permissionMode: unlessPicked('permissionMode'),
+          modelSource: body.data.modelSource ?? 'default',
         });
       } catch (error) {
         if (!cancelled) {
@@ -1117,6 +1120,44 @@ export function useChatProviderState({
     [provider, providerModelCatalog],
   );
 
+  /**
+   * 当前项目的显式默认模型（仅当偏好来自项目本身时才有值；继承自最近会话的不算）。
+   * 与当前会话的临时选择分开显示，便于区分「仅此会话」与「项目默认」。
+   */
+  const projectDefaultModel = projectSelection
+    && projectSelection.provider === provider
+    && projectSelection.projectPath === selectedProjectPath
+    && projectSelection.modelSource === 'project'
+    ? projectSelection.model
+    : null;
+
+  /** 把模型设为当前项目的显式默认偏好，只影响之后新建的会话，不修改正在运行的会话。 */
+  const setProjectModelDefault = useCallback(async (
+    targetProvider: LLMProvider,
+    model: string,
+  ) => {
+    if (!selectedProjectPath) {
+      throw new Error('No project is selected.');
+    }
+    const response = await api.providers.setProjectSelection(targetProvider, selectedProjectPath, model);
+    const body = (await response.json()) as ProjectSelectionApiResponse;
+    if (!response.ok || !body.success) {
+      throw new Error('Unable to save the project default model.');
+    }
+    setProjectSelection((current) => (
+      current && current.provider === targetProvider && current.projectPath === selectedProjectPath
+        ? { ...current, model, modelSource: 'project' }
+        : {
+          provider: targetProvider,
+          projectPath: selectedProjectPath,
+          model,
+          effort: null,
+          permissionMode: null,
+          modelSource: 'project',
+        }
+    ));
+  }, [selectedProjectPath]);
+
   const applyProviderCatalog = useCallback((
     targetProvider: LLMProvider,
     models: ProviderModelsDefinition,
@@ -1251,6 +1292,8 @@ export function useChatProviderState({
     currentProviderEffortOptions,
     currentProviderModel,
     currentProviderModelOptions,
+    projectDefaultModel,
+    setProjectModelDefault,
     permissionMode,
     pendingPermissionRequests,
     setPendingPermissionRequests,

@@ -1,4 +1,4 @@
-import { FileText, GitBranch, GitCompare, GitFork, History } from 'lucide-react';
+import { FileText, GitBranch, GitCompare, GitFork, History, Undo2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 
 import type { GitPanelView } from '@/shared/types';
@@ -16,6 +16,7 @@ const TABS: { id: GitPanelView; labelKey: string; Icon: typeof FileText }[] = [
   { id: 'history', labelKey: 'git:tabs.history', Icon: History },
   { id: 'branches', labelKey: 'git:tabs.branches', Icon: GitBranch },
   { id: 'worktrees', labelKey: 'git:tabs.worktrees', Icon: GitFork },
+  { id: 'operations', labelKey: 'git:tabs.operations', Icon: Undo2 },
 ];
 
 /** Rendered by GitPanel to switch between its changes, compare, commits, branches and worktrees views. */

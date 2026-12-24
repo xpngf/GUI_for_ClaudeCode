@@ -1,4 +1,5 @@
 // @ts-nocheck -- temporary while command handlers are extracted into the injected service.
+import crypto from "crypto";
 import path from "path";
 
 import express from "express";
@@ -511,10 +512,31 @@ router.post("/list", async (req, res) => {
     // Sort commands alphabetically by name
     customCommands.sort((a, b) => a.name.localeCompare(b.name));
 
+    // 运行时能力矩阵说明：哪些命令由 GUI 处理、哪些交给 Claude CLI、
+    // 哪些仅交互式终端可用（不能在聊天正文里静默当普通消息发送）。
+    const commandMatrix = {
+      builtin: builtInCommands.map((command) => ({
+        name: command.name,
+        handledBy: "gui",
+        requiresSession: false,
+        note: "由 GUI 直接处理，不发送给模型",
+      })),
+      cli: [
+        { name: "/compact", handledBy: "cli", requiresSession: true, note: "由 Claude Code CLI 处理" },
+        { name: "/init", handledBy: "cli", requiresSession: true, note: "由 Claude Code CLI 处理" },
+        { name: "/doctor", handledBy: "cli", requiresSession: false, note: "由 Claude Code CLI 处理" },
+        { name: "/btw", handledBy: "gui-side-question", requiresSession: true, note: "已有会话时作为临时提问，不占用主队列" },
+      ],
+      interactiveTerminalOnly: [
+        { name: "/vim", handledBy: "terminal", note: "仅交互式终端可用，请使用内置终端" },
+        { name: "/permissions", handledBy: "terminal", note: "仅交互式终端可用，请使用内置终端" },
+      ],
+    };
     res.json({
       builtIn: builtInCommands,
       custom: customCommands,
       count: allCommands.length,
+      commandMatrix,
     });
   } catch (error) {
     console.error("Error listing commands:", error);
@@ -628,6 +650,121 @@ router.post("/execute", async (req, res) => {
       message: error.message,
     });
   }
+});
+
+
+/**
+ * 项目记忆（CLAUDE.md）：查看、创建、保存与冲突检测。
+ * - GET  /api/commands/memory?workspacePath=...
+ * - POST /api/commands/memory  { workspacePath, content, expectedVersion?, create? }
+ * 保存前比对读取时的版本（内容 SHA-256）；外部改动导致版本不一致时返回 409 冲突，
+ * 不会静默覆盖用户文件。
+ */
+const MEMORY_FILE_NAME = "CLAUDE.md";
+const MEMORY_MAX_BYTES = 1024 * 1024;
+
+const memoryFilePath = (workspacePath: unknown): string | null => {
+  if (typeof workspacePath !== "string" || !workspacePath.trim()) return null;
+  const resolved = path.resolve(workspacePath.trim());
+  return path.join(resolved, MEMORY_FILE_NAME);
+};
+
+const memoryVersion = (content: string): string =>
+  crypto.createHash("sha256").update(content, "utf8").digest("hex");
+
+router.get("/memory", async (req, res) => {
+  const filePath = memoryFilePath(req.query.workspacePath);
+  if (!filePath) {
+    return res.status(400).json({ error: "workspacePath is required" });
+  }
+  let exists = false;
+  let content = "";
+  try {
+    content = await fs.readFile(filePath, "utf8");
+    exists = true;
+  } catch (error) {
+    if (error?.code !== "ENOENT") {
+      return res.status(500).json({ error: "Failed to read project memory", message: error?.message });
+    }
+  }
+  res.json({
+    path: filePath,
+    exists,
+    content,
+    version: exists ? memoryVersion(content) : null,
+    scope: "project",
+  });
+});
+
+router.post("/memory", async (req, res) => {
+  const { workspacePath, content, expectedVersion, create } = req.body || {};
+  const filePath = memoryFilePath(workspacePath);
+  if (!filePath) {
+    return res.status(400).json({ error: "workspacePath is required" });
+  }
+  if (typeof content !== "string") {
+    return res.status(400).json({ error: "content must be a string" });
+  }
+  if (Buffer.byteLength(content, "utf8") > MEMORY_MAX_BYTES) {
+    return res.status(413).json({ error: "Project memory is too large" });
+  }
+
+  let currentExists = false;
+  let currentContent = "";
+  try {
+    currentContent = await fs.readFile(filePath, "utf8");
+    currentExists = true;
+  } catch (error) {
+    if (error?.code !== "ENOENT") {
+      return res.status(500).json({ error: "Failed to read project memory", message: error?.message });
+    }
+  }
+
+  if (!currentExists) {
+    if (create !== true) {
+      return res.status(409).json({
+        error: "Project memory does not exist yet. Confirm creation first.",
+        code: "MEMORY_NOT_FOUND",
+      });
+    }
+    try {
+      await fs.writeFile(filePath, content, { encoding: "utf8", flag: "wx" });
+    } catch (error) {
+      if (error?.code === "EEXIST") {
+        return res.status(409).json({ error: "Project memory was created by someone else.", code: "MEMORY_CONFLICT" });
+      }
+      return res.status(500).json({ error: "Failed to create project memory", message: error?.message });
+    }
+    return res.json({
+      path: filePath,
+      exists: true,
+      content,
+      version: memoryVersion(content),
+      scope: "project",
+    });
+  }
+
+  if (typeof expectedVersion !== "string" || expectedVersion !== memoryVersion(currentContent)) {
+    return res.status(409).json({
+      error: "Project memory changed on disk since it was read. Reload before saving.",
+      code: "MEMORY_CONFLICT",
+      currentContent,
+      currentVersion: memoryVersion(currentContent),
+    });
+  }
+
+  try {
+    await fs.writeFile(filePath, content, "utf8");
+  } catch (error) {
+    return res.status(500).json({ error: "Failed to save project memory", message: error?.message });
+  }
+  res.json({
+    path: filePath,
+    exists: true,
+    content,
+    version: memoryVersion(content),
+    scope: "project",
+  });
 });
 
 return router;

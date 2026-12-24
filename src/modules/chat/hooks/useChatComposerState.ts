@@ -296,12 +296,21 @@ export function useChatComposerState({
   });
   const input = inputState.value;
   const [attachedFiles, setAttachedFiles] = useState<File[]>([]);
+  // 截图结果先进入待确认预览，确认后才成为附件；取消后不再接收任何图片。
+  const [pendingScreenshot, setPendingScreenshot] = useState<{ file: File; previewUrl: string } | null>(null);
+  // 与 attachedFiles 同步的 ref：快速连续拖入/粘贴时在重渲染前也能正确去重与计数
+  const attachedFilesRef = useRef<File[]>([]);
+  useEffect(() => {
+    attachedFilesRef.current = attachedFiles;
+  }, [attachedFiles]);
   // Files the latest attach attempt refused. They never become attachments, so
   // the composer lists them in their own notice; without it a refused file just
   // vanishes from a multi-file pick.
   const [attachmentRejections, setAttachmentRejections] = useState<AttachmentRejection[]>([]);
   const [isTextareaExpanded, setIsTextareaExpanded] = useState(false);
   const [commandModalPayload, setCommandModalPayload] = useState<CommandModalPayload | null>(null);
+  // 项目记忆编辑弹窗（查看/创建/保存/冲突提示）
+  const [memoryModalOpen, setMemoryModalOpen] = useState(false);
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const inputHighlightRef = useRef<HTMLDivElement>(null);
@@ -450,14 +459,8 @@ export function useChatComposerState({
               timestamp: Date.now(),
             });
           } else {
-            addMessage({
-              type: 'assistant',
-              content: `${data.message}\n\nPath: \`${data.path}\``,
-              timestamp: Date.now(),
-            });
-            if (data.exists && onFileOpen) {
-              onFileOpen(data.path);
-            }
+            // 打开项目记忆弹窗：查看、确认创建、保存与冲突检测都在弹窗内完成
+            setMemoryModalOpen(true);
           }
           break;
 
@@ -675,7 +678,11 @@ export function useChatComposerState({
   const handleAttachmentFiles = useCallback((files: File[]) => {
     const accepted: File[] = [];
     const rejections: AttachmentRejection[] = [];
-    let freeSlots = Math.max(0, MAX_CHAT_ATTACHMENT_COUNT - attachedFiles.length);
+    const currentAttached = attachedFilesRef.current;
+    let freeSlots = Math.max(0, MAX_CHAT_ATTACHMENT_COUNT - currentAttached.length);
+    // 同一批或已附加的文件按 名称+大小+修改时间 去重，避免重复拖入/重复粘贴叠加
+    const fileKey = (file: File) => `${file.name}:${file.size}:${file.lastModified}`;
+    const seen = new Set(currentAttached.map(fileKey));
 
     files.forEach((file) => {
       if (!file || typeof file !== 'object') {
@@ -687,41 +694,78 @@ export function useChatComposerState({
         rejections.push({ fileName, reason: 'too-large' });
         return;
       }
+      if (file.size === 0) {
+        rejections.push({ fileName, reason: 'empty' });
+        return;
+      }
+      const key = fileKey(file);
+      if (seen.has(key)) {
+        return;
+      }
       if (freeSlots === 0) {
         rejections.push({ fileName, reason: 'too-many' });
         return;
       }
+      seen.add(key);
       freeSlots -= 1;
       accepted.push(file);
     });
 
     setAttachmentRejections(rejections);
     if (accepted.length > 0) {
-      setAttachedFiles((previous) => [...previous, ...accepted]);
+      const next = [...currentAttached, ...accepted];
+      attachedFilesRef.current = next;
+      setAttachedFiles(next);
     }
-  }, [attachedFiles]);
+  }, []);
 
   const dismissAttachmentRejections = useCallback(() => {
     setAttachmentRejections([]);
   }, []);
 
-  // 桌面应用里调用系统截图（ms-screenclip），把截到的图当作普通附件塞进输入框。
-  // 浏览器里没有这个桥，调用会直接返回。
+  // 桌面应用里调用系统截图（ms-screenclip）。取消/超时/失败时不产生任何附件；
+  // 成功时先放入待确认预览，用户确认后才作为附件加入输入框。
   const captureScreenAttachment = useCallback(async () => {
     const bridge = (window as any).claudeGuiDesktop;
     if (!bridge || typeof bridge.captureScreen !== 'function') return;
     try {
-      const data_url = await bridge.captureScreen();
+      const result = await bridge.captureScreen();
+      const data_url = typeof result === 'string'
+        ? result
+        : result?.status === 'ok' ? result.dataUrl : null;
       if (typeof data_url !== 'string' || !data_url.startsWith('data:image/')) return;
       const response = await fetch(data_url);
       const blob = await response.blob();
       const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
       const file = new File([blob], `screenshot-${stamp}.png`, { type: blob.type || 'image/png' });
-      handleAttachmentFiles([file]);
+      const previewUrl = URL.createObjectURL(blob);
+      setPendingScreenshot((previous) => {
+        if (previous?.previewUrl) URL.revokeObjectURL(previous.previewUrl);
+        return { file, previewUrl };
+      });
     } catch (error) {
       console.warn('Screen capture failed:', error);
     }
+  }, []);
+
+  /** 确认待定截图：加入附件并清理预览。 */
+  const acceptPendingScreenshot = useCallback(() => {
+    setPendingScreenshot((pending) => {
+      if (pending) {
+        handleAttachmentFiles([pending.file]);
+        if (pending.previewUrl) URL.revokeObjectURL(pending.previewUrl);
+      }
+      return null;
+    });
   }, [handleAttachmentFiles]);
+
+  /** 丢弃待定截图。 */
+  const dismissPendingScreenshot = useCallback(() => {
+    setPendingScreenshot((pending) => {
+      if (pending?.previewUrl) URL.revokeObjectURL(pending.previewUrl);
+      return null;
+    });
+  }, []);
 
   const handlePaste = useCallback(
     (event: ClipboardEvent<HTMLTextAreaElement>) => {
@@ -752,8 +796,35 @@ export function useChatComposerState({
   // No `maxSize` / `maxFiles` here: react-dropzone would set those files aside
   // before `onDrop` (and `maxFiles` refuses the whole drop, not just the extra
   // files), so `handleAttachmentFiles` applies both limits itself and reports them.
+  /**
+   * 自定义文件提取：直接读取 DataTransfer.files / input.files。
+   * Electron 的 Chromium 暴露了 FileSystemHandle 但拒绝 getFile()，file-selector 的默认
+   * 实现会优先走 getAsFileSystemHandle().getFile() 并抛 NotAllowedError，导致从资源管理器
+   * 拖入文件时整体失败。这里绕开 File System Access API，只读取普通 File 对象。
+   */
+  const getFilesFromDropEvent = useCallback(async (event: unknown): Promise<File[]> => {
+    const dataTransfer = (event as { dataTransfer?: { files?: ArrayLike<File> } } | undefined)?.dataTransfer;
+    if (dataTransfer?.files && dataTransfer.files.length > 0) {
+      return Array.from(dataTransfer.files);
+    }
+    const targetFiles = (event as { target?: { files?: ArrayLike<File> } } | undefined)?.target?.files;
+    if (targetFiles && targetFiles.length > 0) {
+      return Array.from(targetFiles);
+    }
+    return [];
+  }, []);
+
   const { getRootProps, getInputProps, isDragActive, open } = useDropzone({
-    onDrop: (acceptedFiles) => handleAttachmentFiles(acceptedFiles),
+    getFilesFromEvent: getFilesFromDropEvent,
+    onDrop: (acceptedFiles, _fileRejections, event) => {
+      // 内部会话拖动的自定义类型不当作文件附件，避免拖动会话时误产生附件
+      const types = (event as unknown as { dataTransfer?: { types?: ArrayLike<string> } } | undefined)
+        ?.dataTransfer?.types;
+      if (types && Array.from(types).includes('application/x-visual-claude-session')) {
+        return;
+      }
+      handleAttachmentFiles(acceptedFiles);
+    },
     noClick: true,
     noKeyboard: true,
   });
@@ -1948,6 +2019,9 @@ export function useChatComposerState({
     isDragActive,
     openAttachmentPicker: open,
     captureScreenAttachment,
+    pendingScreenshot,
+    acceptPendingScreenshot,
+    dismissPendingScreenshot,
     handleSubmit,
     handleSendMenuChoice,
     backgroundSendPrompt,
@@ -1972,6 +2046,8 @@ export function useChatComposerState({
     isInputFocused,
     commandModalPayload,
     closeCommandModal,
+    memoryModalOpen,
+    closeMemoryModal: () => setMemoryModalOpen(false),
     showCostModal,
   };
 }

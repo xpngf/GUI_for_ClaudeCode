@@ -21,8 +21,7 @@ import { query } from '@anthropic-ai/claude-agent-sdk';
 import type { ElicitationRequest, ElicitationResult, SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
 
 import {
-  get_current_provider_env,
-  resolve_cc_switch_env_for_model,
+  resolve_cc_switch_env_for_selection,
 } from '@/modules/cc_switch/index.js';
 
 import {
@@ -44,6 +43,7 @@ import {
   notifyUserIfEnabled
 } from '@/modules/notifications/index.js';
 import { sessionHistoryCache } from '@/modules/providers/services/session-history-cache.service.js';
+import { operationsService } from '@/modules/operations/index.js';
 import {
   getReportedClaudeContextWindow,
   rememberClaudeContextWindow
@@ -132,6 +132,8 @@ const activeSessions = new Map<string, ActiveSession>();
 // session is removed, and reset when a newer run takes the key over.
 const backgroundWork = createBackgroundWorkTracker();
 const pendingToolApprovals = new Map<string, ToolApprovalResolver>();
+// 工具调用 ID -> 操作快照 ID；PreToolUse 写入，PostToolUse 读取并收尾。
+const pendingOperationIds = new Map<string, string>();
 // Sessions cancelled via abort-session. The abort handler already sent the
 // terminal `complete` (aborted: true) to the client, so the run loop must not
 // emit a second one when its generator winds down.
@@ -443,13 +445,21 @@ export function mapCliOptionsToSDK(options: AnyRecord = {}) {
 
   sdkOptions.model = options.model || CLAUDE_PREDEFINED_MODELS.DEFAULT;
 
-  // 会话级临时切换：所选模型属于另一个 CC Switch 供应商时，用该供应商的
-  // ANTHROPIC_* 环境变量跑这一条会话，不写 ~/.claude/settings.json，也不影响
-  // 其他会话。模型为 default 时跟随当前供应商，顺带让切换供应商后无需重启。
-  const cc_switch_env = resolve_cc_switch_env_for_model(String(sdkOptions.model))
-    ?? (sdkOptions.model === CLAUDE_PREDEFINED_MODELS.DEFAULT ? get_current_provider_env() : null);
-  if (cc_switch_env) {
-    sdkOptions.env = { ...sdkOptions.env, ...cc_switch_env };
+  // 会话级临时切换：模型选择是「供应商 + 模型」的稳定令牌时，按供应商 ID 重新校验
+  // 并只给本次子进程注入必要的 ANTHROPIC_* 配置，不写 ~/.claude/settings.json，
+  // 也不影响其他会话。`default`（跟随 Claude 配置）不注入任何供应商变量。
+  // 校验失败（供应商被删、模型失效、缺少接口地址、同名冲突）时抛出错误拦截发送。
+  const selection = resolve_cc_switch_env_for_selection(String(sdkOptions.model));
+  if (selection.status === 'invalid') {
+    throw new Error(selection.reason);
+  }
+  if (selection.env) {
+    // 先移除宿主机环境里可能存在的其他供应商凭据，避免与本次显式选择的供应商冲突
+    const base_env: NodeJS.ProcessEnv = {};
+    for (const [key, value] of Object.entries(sdkOptions.env)) {
+      if (!key.startsWith('ANTHROPIC_')) base_env[key] = String(value ?? '');
+    }
+    sdkOptions.env = { ...base_env, ...selection.env };
   }
 
   applyClaudeEffort(sdkOptions, resolveClaudeEffort(
@@ -1378,6 +1388,57 @@ async function queryClaudeSDK(
             requiresUserAction: true,
             dedupeKey: `claude:hook:notification:${sessionId || capturedSessionId || 'none'}:${message}`
           }));
+          return {};
+        }]
+      }],
+      // 操作级快照：Write/Edit/MultiEdit/NotebookEdit 写入前保存写前状态，写入后记录差异。
+      // 快照失败不能影响工具执行，所有异常都在内部吞掉。
+      PreToolUse: [{
+        matcher: 'Write|Edit|MultiEdit|NotebookEdit',
+        hooks: [async (input: AnyRecord) => {
+          try {
+            const toolInput = (input?.tool_input ?? {}) as AnyRecord;
+            const filePath = typeof toolInput.file_path === 'string'
+              ? toolInput.file_path
+              : typeof toolInput.notebook_path === 'string'
+                ? toolInput.notebook_path
+                : typeof toolInput.path === 'string'
+                  ? toolInput.path
+                  : null;
+            if (filePath) {
+              const projectPath = typeof input?.cwd === 'string' && input.cwd
+                ? input.cwd
+                : options.cwd || process.cwd();
+              const toolUseId = typeof input?.tool_use_id === 'string' ? input.tool_use_id : createRequestId();
+              const operationId = operationsService.recordOperationBefore({
+                projectPath,
+                sessionId: sessionId || capturedSessionId || null,
+                turnId: typeof input?.turn_id === 'string' ? input.turn_id : null,
+                toolCallId: toolUseId,
+                toolName: typeof input?.tool_name === 'string' ? input.tool_name : null,
+                filePaths: [filePath],
+              });
+              pendingOperationIds.set(toolUseId, operationId);
+            }
+          } catch (error) {
+            console.warn('[Operations] Failed to snapshot before tool write:', (error as Error)?.message || error);
+          }
+          return {};
+        }]
+      }],
+      PostToolUse: [{
+        matcher: 'Write|Edit|MultiEdit|NotebookEdit',
+        hooks: [async (input: AnyRecord) => {
+          try {
+            const toolUseId = typeof input?.tool_use_id === 'string' ? input.tool_use_id : '';
+            const operationId = pendingOperationIds.get(toolUseId);
+            if (operationId) {
+              pendingOperationIds.delete(toolUseId);
+              operationsService.recordOperationAfter(operationId);
+            }
+          } catch (error) {
+            console.warn('[Operations] Failed to record tool write after-state:', (error as Error)?.message || error);
+          }
           return {};
         }]
       }]

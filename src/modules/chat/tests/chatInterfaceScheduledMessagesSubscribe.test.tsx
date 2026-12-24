@@ -26,6 +26,7 @@ const harness = vi.hoisted(() => ({
   })),
 }));
 
+vi.mock('@/shared/context/ThemeContext', () => ({ useTheme: () => ({ isDarkMode: false }) }));
 vi.mock('@/modules/chat/composer/useScheduledMessages', () => ({
   useScheduledMessages: harness.useScheduledMessages,
 }));
@@ -51,6 +52,7 @@ vi.mock('@/modules/chat/hooks/useChatProviderState', () => ({
 vi.mock('@/modules/chat/hooks/useChatSessionState', () => ({
   useChatSessionState: () => ({
     chatMessages: [],
+    scrollContainerRef: { current: null },
     currentSessionId: harness.sessionId,
     setCurrentSessionId: () => {},
     requestLatestMessages: async () => {},

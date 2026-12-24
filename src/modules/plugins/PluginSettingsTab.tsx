@@ -460,56 +460,17 @@ function PluginRecommendationCard({
 }
 
 /* ─── Main Component ────────────────────────────────────────────────────── */
-/** Rendered by the settings module as its Plugins tab, for installing, updating and toggling plugins. */
+/**
+ * 插件设置页（本地模式）：
+ * 已关闭插件商店、远程推荐列表与在线安装入口，不再主动拉取远程仓库。
+ * 仅保留本地已安装插件的启用/禁用与卸载，旧会话仍可正常读取。
+ */
 export default function PluginSettingsTab() {
   const { t } = useTranslation('settings');
-  const { plugins, loading, installPlugin, uninstallPlugin, updatePlugin, togglePlugin } =
-    usePlugins();
+  const { plugins, loading, uninstallPlugin, togglePlugin, pluginsError } = usePlugins();
 
-  const [gitUrl, setGitUrl] = useState('');
-  const [installing, setInstalling] = useState(false);
-  const [installingRecommendation, setInstallingRecommendation] = useState<string | null>(null);
   const [installError, setInstallError] = useState<string | null>(null);
   const [confirmUninstall, setConfirmUninstall] = useState<string | null>(null);
-  const [updatingPlugins, setUpdatingPlugins] = useState<Set<string>>(new Set());
-  const [updateErrors, setUpdateErrors] = useState<Record<string, string>>({});
-
-  const handleUpdate = async (name: string) => {
-    setUpdatingPlugins((prev) => new Set(prev).add(name));
-    setUpdateErrors((prev) => { const next = { ...prev }; delete next[name]; return next; });
-    const result = await updatePlugin(name);
-    if (!result.success) {
-      setUpdateErrors((prev) => ({ ...prev, [name]: result.error || t('pluginSettings.updateFailed') }));
-    }
-    setUpdatingPlugins((prev) => { const next = new Set(prev); next.delete(name); return next; });
-  };
-
-  const handleInstall = async () => {
-    if (!gitUrl.trim()) return;
-    setInstalling(true);
-    setInstallError(null);
-    const result = await installPlugin(gitUrl.trim());
-    if (result.success) {
-      setGitUrl('');
-    } else {
-      setInstallError(result.error || t('pluginSettings.installFailed'));
-    }
-    setInstalling(false);
-  };
-
-  const handleInstallRecommendation = async (recommendation: PluginRecommendation) => {
-    if (installingRecommendation) return;
-    setInstallingRecommendation(recommendation.id);
-    setInstallError(null);
-    try {
-      const result = await installPlugin(recommendation.repoUrl);
-      if (!result.success) {
-        setInstallError(result.error || t('pluginSettings.installFailed'));
-      }
-    } finally {
-      setInstallingRecommendation(null);
-    }
-  };
 
   const handleUninstall = async (name: string) => {
     if (confirmUninstall !== name) {
@@ -525,27 +486,6 @@ export default function PluginSettingsTab() {
     }
   };
 
-  const isRecommendationInstalled = (recommendation: PluginRecommendation) => {
-    return plugins.some((plugin) => pluginMatchesRecommendation(plugin, recommendation));
-  };
-
-  const isOfficialPlugin = (plugin: Plugin) => {
-    return OFFICIAL_PLUGIN_RECOMMENDATIONS.some((recommendation) => (
-      pluginMatchesRecommendation(plugin, recommendation)
-    ));
-  };
-
-  const officialPlugins = plugins.filter(isOfficialPlugin);
-  const otherPlugins = plugins.filter((plugin) => !isOfficialPlugin(plugin));
-  const officialRecommendations = OFFICIAL_PLUGIN_RECOMMENDATIONS.filter(
-    (recommendation) => !isRecommendationInstalled(recommendation),
-  );
-  const unofficialRecommendations = UNOFFICIAL_PLUGIN_RECOMMENDATIONS.filter(
-    (recommendation) => !isRecommendationInstalled(recommendation),
-  );
-  const hasOfficialSection = officialPlugins.length > 0 || officialRecommendations.length > 0;
-  const hasOtherSection = otherPlugins.length > 0 || unofficialRecommendations.length > 0;
-
   const renderPluginCard = (plugin: Plugin, index: number) => {
     const handleToggle = async (enabled: boolean) => {
       const r = await togglePlugin(plugin.name, enabled);
@@ -560,133 +500,45 @@ export default function PluginSettingsTab() {
         plugin={plugin}
         index={index}
         onToggle={(enabled) => void handleToggle(enabled)}
-        onUpdate={() => void handleUpdate(plugin.name)}
+        onUpdate={() => undefined}
         onUninstall={() => void handleUninstall(plugin.name)}
-        updating={updatingPlugins.has(plugin.name)}
+        updating={false}
         confirmingUninstall={confirmUninstall === plugin.name}
         onCancelUninstall={() => setConfirmUninstall(null)}
-        updateError={updateErrors[plugin.name] ?? null}
+        updateError={null}
       />
     );
   };
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <div>
         <h3 className="mb-1 text-base font-semibold text-foreground">
           {t('pluginSettings.title')}
         </h3>
         <p className="text-sm text-muted-foreground">
-          {t('pluginSettings.description')}
+          管理本地已安装的插件。插件商店与在线安装入口已移除，不会主动访问远程商店。
         </p>
       </div>
 
-      {/* Install from Git — compact */}
-      <div className="flex items-center gap-0 overflow-hidden rounded-lg border border-border bg-card">
-        <span className="flex-shrink-0 pl-3 pr-1 text-muted-foreground/40">
-          <GitBranch className="h-3.5 w-3.5" />
-        </span>
-        <input
-          type="text"
-          value={gitUrl}
-          onChange={(e) => {
-            setGitUrl(e.target.value);
-            setInstallError(null);
-          }}
-          placeholder={t('pluginSettings.installPlaceholder')}
-          aria-label={t('pluginSettings.installAriaLabel')}
-          className="flex-1 bg-transparent px-2 py-2.5 text-sm text-foreground placeholder:text-muted-foreground/40 focus:outline-none"
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') void handleInstall();
-          }}
-        />
-        <button
-          onClick={handleInstall}
-          disabled={installing || !gitUrl.trim()}
-          className="flex-shrink-0 border-l border-border bg-foreground px-4 py-2.5 text-sm font-medium text-background transition-opacity hover:opacity-90 disabled:opacity-30"
-        >
-          {installing ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            t('pluginSettings.installButton')
-          )}
-        </button>
-      </div>
-
-      {installError && (
-        <p className="-mt-4 text-sm text-red-500">{installError}</p>
+      {(installError || pluginsError) && (
+        <p className="text-sm text-red-500">{installError || pluginsError}</p>
       )}
 
-      <p className="-mt-4 flex items-start gap-1.5 text-xs leading-snug text-muted-foreground/50">
-        <ShieldAlert className="mt-px h-3 w-3 flex-shrink-0" />
-        <span>
-          {t('pluginSettings.securityWarning')}
-        </span>
-      </p>
-
-      {/* Plugin sections */}
       {loading ? (
         <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" />
           {t('pluginSettings.scanningPlugins')}
         </div>
-      ) : (
-        <div className="space-y-4">
-          {hasOfficialSection && (
-            <RecommendationSection
-              title={t('pluginSettings.sections.officialTitle')}
-              description={t('pluginSettings.sections.officialDescription')}
-            >
-              {officialPlugins.map((plugin, index) => renderPluginCard(plugin, index))}
-              {officialRecommendations.map((recommendation) => (
-                <PluginRecommendationCard
-                  key={recommendation.id}
-                  recommendation={recommendation}
-                  onInstall={() => void handleInstallRecommendation(recommendation)}
-                  disabled={!!installingRecommendation}
-                  installing={installingRecommendation === recommendation.id}
-                />
-              ))}
-            </RecommendationSection>
-          )}
-
-          {hasOtherSection && (
-            <RecommendationSection
-              title={t('pluginSettings.sections.unofficialTitle')}
-              description={t('pluginSettings.sections.unofficialDescription')}
-            >
-              {otherPlugins.map((plugin, index) => renderPluginCard(plugin, officialPlugins.length + index))}
-              {unofficialRecommendations.map((recommendation) => (
-                <PluginRecommendationCard
-                  key={recommendation.id}
-                  recommendation={recommendation}
-                  onInstall={() => void handleInstallRecommendation(recommendation)}
-                  disabled={!!installingRecommendation}
-                  installing={installingRecommendation === recommendation.id}
-                />
-              ))}
-            </RecommendationSection>
-          )}
+      ) : plugins.length === 0 ? (
+        <div className="rounded-lg border border-border bg-card px-4 py-6 text-sm text-muted-foreground">
+          没有本地已安装的插件。已有插件数据（如有）会继续保留并可正常渲染。
         </div>
+      ) : (
+        <RecommendationSection title="本地已安装插件" description="仅在本机生效，可随时停用或卸载。">
+          {plugins.map((plugin, index) => renderPluginCard(plugin, index))}
+        </RecommendationSection>
       )}
-
-      {/* Starter plugin */}
-      <div className="flex items-center justify-center gap-3 border-t border-border/50 pt-2">
-        <BookOpen className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground/40" />
-        <span className="text-xs text-muted-foreground/60">
-          {t('pluginSettings.starterPluginLabel')}
-        </span>
-        <span className="text-muted-foreground/20">·</span>
-        <a
-          href={STARTER_PLUGIN_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex items-center gap-1 text-xs text-muted-foreground/60 transition-colors hover:text-foreground"
-        >
-          {t('pluginSettings.starter')} <ExternalLink className="h-2.5 w-2.5" />
-        </a>
-      </div>
     </div>
   );
 }

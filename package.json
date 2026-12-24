@@ -1,6 +1,6 @@
 {
   "name": "@cloudcli-ai/cloudcli",
-  "version": "1.1.2",
+  "version": "1.2.0",
   "productName": "Visual Claude Code",
   "desktopName": "ai.cloudcli.desktop.desktop",
   "description": "A web-based UI for Claude Code CLI",
@@ -52,6 +52,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p server/tsconfig.json",
     "test": "tsx --tsconfig server/tsconfig.json --test \"server/**/*.test.ts\" \"server/**/*.test.js\"",
+    "test:desktop": "node scripts/run-desktop-tests.mjs",
     "test:client": "vitest run",
     "lint": "oxlint src/ server/",
     "lint:server": "oxlint server/",

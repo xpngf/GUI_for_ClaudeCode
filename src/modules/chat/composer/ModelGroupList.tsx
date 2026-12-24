@@ -129,8 +129,15 @@ export default function ModelGroupList({
                 <CommandItem
                   key={`${group.key}-${model.value}`}
                   value={`${group.name} ${model.label} ${model.description || ""}`}
-                  onSelect={() => onSelect(group.provider, model.value)}
-                  className="ml-4 border-l border-border/40 pl-4"
+                  disabled={Boolean(model.disabled)}
+                  onSelect={() => {
+                    // 禁用项（例如供应商被删除或缺少接口地址）不允许选中，避免把无效选择发出去
+                    if (model.disabled) return;
+                    onSelect(group.provider, model.value);
+                  }}
+                  className={model.disabled
+                    ? "ml-4 cursor-not-allowed border-l border-border/40 pl-4 opacity-50"
+                    : "ml-4 border-l border-border/40 pl-4"}
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 items-center gap-2">
@@ -138,12 +145,19 @@ export default function ModelGroupList({
                       {model.isCustom && (
                         <Badge className="h-4 shrink-0 rounded-full px-1.5 text-[8px]">自定义</Badge>
                       )}
+                      {model.providerName && (
+                        <Badge className="h-4 shrink-0 rounded-full px-1.5 text-[8px]">{model.providerName}</Badge>
+                      )}
                     </div>
-                    {model.label !== model.value && (
-                      <div className="truncate font-mono text-[10px] text-muted-foreground">
-                        {model.value}
+                    {model.disabled && model.disabledReason ? (
+                      <div className="truncate text-[10px] text-destructive">
+                        {model.disabledReason}
                       </div>
-                    )}
+                    ) : model.label !== model.value ? (
+                      <div className="truncate font-mono text-[10px] text-muted-foreground">
+                        {model.modelId || model.value}
+                      </div>
+                    ) : null}
                   </div>
                   {isSelected && <Check className="ml-auto h-4 w-4 shrink-0 text-primary" />}
                 </CommandItem>

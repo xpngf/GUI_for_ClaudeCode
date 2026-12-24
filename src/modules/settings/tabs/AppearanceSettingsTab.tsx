@@ -1,10 +1,12 @@
 import { useTranslation } from 'react-i18next';
 
+import { useCoast } from '@/modules/coast';
 import { useUiPreferences, useSetUiPreference } from '@/shared/context/UiPreferencesContext';
+import { readableForegroundFor } from '@/shared/uiPreferences';
 import { useTheme } from '@/shared/context/ThemeContext';
 import { useUiMode } from '@/shared/uiMode';
 import { cn } from '@/shared/utils';
-import type { CodeEditorSettingsState, ProjectSortOrder, ThemeMode, UiMode } from '@/shared/types';
+import type { CoastPreferences, CodeEditorSettingsState, ProjectSortOrder, ThemeMode, UiMode } from '@/shared/types';
 import { LanguageSelector } from '@/modules/i18n';
 import SettingsCard from '@/modules/settings/SettingsCard';
 import SettingsRow from '@/modules/settings/SettingsRow';
@@ -33,6 +35,7 @@ export default function AppearanceSettingsTab({
 }: AppearanceSettingsTabProps) {
   const { t } = useTranslation('settings');
   const { themeMode, setThemeMode } = useTheme();
+  const coast = useCoast();
   const preferences = useUiPreferences();
   const setPreference = useSetUiPreference();
   const { ui_mode, set_ui_mode } = useUiMode();
@@ -72,6 +75,46 @@ export default function AppearanceSettingsTab({
         </SettingsCard>
       </SettingsSection>
 
+      <SettingsSection title="青岛四季">
+        <SettingsCard>
+          <SettingsRow label="季节点缀" description="仅在新会话显示。换季时枝叶生长一次，换景时保持原样。">
+            <SettingsToggle ariaLabel="季节点缀" checked={coast.preferences.enabled}
+              onChange={enabled => coast.update({ enabled })} />
+          </SettingsRow>
+          {coast.preferences.enabled && (
+            <>
+              <SettingsRow label="背景风景" description="每日换景按本地日期轮换，也可以固定一处。">
+                <select aria-label="背景风景" className="w-36 rounded-lg border border-input bg-card p-2 text-sm"
+                  value={coast.preferences.scene}
+                  onChange={e => coast.update({ scene: e.target.value as CoastPreferences['scene'], offset: 0 })}>
+                  <option value="daily">每日换景</option>
+                  {Object.entries(coast.scenes).map(([key, name]) => <option key={key} value={key}>{name}</option>)}
+                </select>
+              </SettingsRow>
+              <SettingsRow label="季节模式">
+                <select aria-label="季节模式" className="w-36 rounded-lg border border-input bg-card p-2 text-sm"
+                  value={coast.preferences.season}
+                  onChange={e => coast.update({ season: e.target.value as CoastPreferences['season'] })}>
+                  <option value="auto">自动跟随</option>
+                  {Object.entries(coast.seasons).map(([key, name]) => <option key={key} value={key}>{name}季</option>)}
+                </select>
+              </SettingsRow>
+              {coast.preferences.season === 'auto' && (
+                <SettingsRow label="所在半球" description="根据系统时区估计，无法判断时按北半球显示。">
+                  <select aria-label="所在半球" className="w-36 rounded-lg border border-input bg-card p-2 text-sm"
+                    value={coast.preferences.hemisphere}
+                    onChange={e => coast.update({ hemisphere: e.target.value as CoastPreferences['hemisphere'] })}>
+                    <option value="auto">自动 · {coast.south ? '南' : '北'}半球</option>
+                    <option value="north">北半球</option>
+                    <option value="south">南半球</option>
+                  </select>
+                </SettingsRow>
+              )}
+            </>
+          )}
+        </SettingsCard>
+      </SettingsSection>
+
       <SettingsSection title={t('appearanceSettings.theme.label')}>
         <SettingsCard>
           <SettingsRow
@@ -89,6 +132,115 @@ export default function AppearanceSettingsTab({
               <option value="system">{t('appearanceSettings.theme.system')}</option>
             </select>
           </SettingsRow>
+        </SettingsCard>
+      </SettingsSection>
+
+      {/* 全局界面字号：调整根字号，代码编辑器字号保持独立 */}
+      <SettingsSection
+        title="界面字号"
+        description="作用于侧栏、输入框、代码块与弹窗；代码编辑器使用上面独立的编辑器字号。"
+      >
+        <SettingsCard>
+          <SettingsRow label="界面缩放" description="预览立即生效，重启后保持；可随时恢复默认。">
+            <div className="flex items-center gap-2">
+              <select
+                aria-label="界面缩放"
+                value={preferences.uiScale}
+                onChange={(event) => setPreference('uiScale', Number(event.target.value))}
+                className="w-28 rounded-lg border border-input bg-card p-2.5 text-sm text-foreground"
+              >
+                {[90, 100, 110, 125].map((scale) => (
+                  <option key={scale} value={scale}>{scale}%</option>
+                ))}
+              </select>
+              {preferences.uiScale !== 100 && (
+                <button
+                  type="button"
+                  onClick={() => setPreference('uiScale', 100)}
+                  className="rounded-lg border border-border px-2 py-1.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
+                >
+                  恢复默认
+                </button>
+              )}
+            </div>
+          </SettingsRow>
+        </SettingsCard>
+      </SettingsSection>
+
+      {/* 自定义底色：浅色/深色各自独立，自动派生可读前景色 */}
+      <SettingsSection
+        title="背景颜色"
+        description="浅色与深色主题可分别设置底色；文字与卡片颜色会自动匹配以保证可读性，留空则使用主题默认。"
+      >
+        <SettingsCard divided>
+          <SettingsRow label="浅色主题底色" description="仅在浅色主题下生效。">
+            <div className="flex items-center gap-2">
+              <input
+                type="color"
+                aria-label="浅色主题底色"
+                value={preferences.lightBackground || '#f6f4ef'}
+                onChange={(event) => setPreference('lightBackground', event.target.value)}
+                className="h-9 w-12 cursor-pointer rounded border border-input bg-card"
+              />
+              {preferences.lightBackground && (
+                <button
+                  type="button"
+                  onClick={() => setPreference('lightBackground', '')}
+                  className="rounded-lg border border-border px-2 py-1.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
+                >
+                  恢复默认
+                </button>
+              )}
+            </div>
+          </SettingsRow>
+          <SettingsRow label="深色主题底色" description="仅在深色主题下生效。">
+            <div className="flex items-center gap-2">
+              <input
+                type="color"
+                aria-label="深色主题底色"
+                value={preferences.darkBackground || '#141414'}
+                onChange={(event) => setPreference('darkBackground', event.target.value)}
+                className="h-9 w-12 cursor-pointer rounded border border-input bg-card"
+              />
+              {preferences.darkBackground && (
+                <button
+                  type="button"
+                  onClick={() => setPreference('darkBackground', '')}
+                  className="rounded-lg border border-border px-2 py-1.5 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
+                >
+                  恢复默认
+                </button>
+              )}
+            </div>
+          </SettingsRow>
+          {(preferences.lightBackground || preferences.darkBackground) && (
+            <SettingsRow label="预览" description="底色与自动匹配的前景色示例。">
+              <div className="flex items-center gap-2">
+                {preferences.lightBackground && (
+                  <span
+                    className="rounded-md px-3 py-1.5 text-xs font-medium"
+                    style={{
+                      backgroundColor: preferences.lightBackground,
+                      color: readableForegroundFor(preferences.lightBackground),
+                    }}
+                  >
+                    浅色示例
+                  </span>
+                )}
+                {preferences.darkBackground && (
+                  <span
+                    className="rounded-md px-3 py-1.5 text-xs font-medium"
+                    style={{
+                      backgroundColor: preferences.darkBackground,
+                      color: readableForegroundFor(preferences.darkBackground),
+                    }}
+                  >
+                    深色示例
+                  </span>
+                )}
+              </div>
+            </SettingsRow>
+          )}
         </SettingsCard>
       </SettingsSection>
 

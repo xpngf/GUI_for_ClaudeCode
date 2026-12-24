@@ -20,16 +20,33 @@ function onDesktopStateUpdated(callback) {
   };
 }
 
+// 启动占位页使用 data: URL，也需要暴露重试/诊断这两项限定操作
+const isStartupPlaceholder = window.location.protocol === 'data:';
+
 if (isCloudCliAppOrigin(window.location)) {
   contextBridge.exposeInMainWorld('cloudcliDesktopNotifications', {
     getState: () => ipcRenderer.invoke('cloudcli-desktop:get-state'),
     update: (settings) => ipcRenderer.invoke('cloudcli-desktop:update-desktop-notifications', settings),
     onStateUpdated: onDesktopStateUpdated,
   });
-  // 桌面应用的内置页面（http://127.0.0.1:端口）用它调用系统截图。
-  // 普通浏览器里没有这个对象，输入框因此不会显示截图按钮。
+}
+
+if (isCloudCliAppOrigin(window.location) || isStartupPlaceholder) {
+  // 桌面应用的内置页面（http://127.0.0.1:端口）与启动占位页用它调用系统截图、
+  // 服务状态查询、重试与脱敏诊断导出。普通浏览器里没有这个对象。
   contextBridge.exposeInMainWorld('claudeGuiDesktop', {
     captureScreen: () => ipcRenderer.invoke('claude-gui:capture-screen'),
+    cancelScreenCapture: () => ipcRenderer.invoke('claude-gui:cancel-screen-capture'),
+    getLocalStatus: () => ipcRenderer.invoke('cloudcli-desktop:get-local-status'),
+    refreshLocalHealth: () => ipcRenderer.invoke('cloudcli-desktop:refresh-local-health'),
+    retryLocalServer: () => ipcRenderer.invoke('cloudcli-desktop:retry-local-server'),
+    copyDiagnostics: () => ipcRenderer.invoke('cloudcli-desktop:copy-diagnostics'),
+    getDiagnostics: () => ipcRenderer.invoke('cloudcli-desktop:get-desktop-state-diagnostics'),
+    updaterGetState: () => ipcRenderer.invoke('cloudcli-desktop:updater-state'),
+    updaterCheck: () => ipcRenderer.invoke('cloudcli-desktop:updater-check'),
+    updaterDownload: () => ipcRenderer.invoke('cloudcli-desktop:updater-download'),
+    updaterCancel: () => ipcRenderer.invoke('cloudcli-desktop:updater-cancel'),
+    updaterInstall: () => ipcRenderer.invoke('cloudcli-desktop:updater-install'),
   });
 }
 
@@ -57,6 +74,11 @@ if (window.location.protocol === 'file:') {
     switchTab: (tabId) => ipcRenderer.invoke('cloudcli-desktop:switch-tab', tabId),
     closeTab: (tabId) => ipcRenderer.invoke('cloudcli-desktop:close-tab', tabId),
     updateSetting: (key, value) => ipcRenderer.invoke('cloudcli-desktop:update-setting', key, value),
+    updaterGetState: () => ipcRenderer.invoke('cloudcli-desktop:updater-state'),
+    updaterCheck: () => ipcRenderer.invoke('cloudcli-desktop:updater-check'),
+    updaterDownload: () => ipcRenderer.invoke('cloudcli-desktop:updater-download'),
+    updaterCancel: () => ipcRenderer.invoke('cloudcli-desktop:updater-cancel'),
+    updaterInstall: () => ipcRenderer.invoke('cloudcli-desktop:updater-install'),
     onStateUpdated: onDesktopStateUpdated,
     onLauncherCommand: (callback) => {
       ipcRenderer.on('cloudcli-desktop:launcher-command', (_event, command) => callback(command));

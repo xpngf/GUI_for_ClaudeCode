@@ -7,6 +7,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   build:
@@ -42,6 +44,15 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Server tests
+        run: npm test
+
+      - name: Desktop tests
+        run: npm run test:desktop
+
       - name: Build web and server bundles
         run: npm run build
 
@@ -53,7 +64,39 @@ jobs:
           npx electron-builder --projectDir .desktop-build/desktop-app
           --${{ matrix.platform }} --${{ matrix.arch }} --publish never
         env:
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          # Windows 签名：配置仓库 secrets WIN_CSC_LINK / WIN_CSC_KEY_PASSWORD 后由
+          # electron-builder 自动对主程序与 NSIS 安装包执行 Authenticode 签名与时间戳；
+          # 未配置时只能记录为测试构建，不能标记为「已签名」。
+          CSC_LINK: ${{ matrix.platform == 'win' && secrets.WIN_CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ matrix.platform == 'win' && secrets.WIN_CSC_KEY_PASSWORD || '' }}
+          CSC_IDENTITY_AUTO_DISCOVERY: ${{ matrix.platform == 'win' && 'true' || 'false' }}
+
+      - name: Verify Windows signature and write SHA-256 checksums
+        if: matrix.platform == 'win'
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem -Path release/desktop -Include *.exe -Recurse -File
+          if (-not $files) { throw '没有发现 Windows 安装包' }
+          $signed = $false
+          foreach ($file in $files) {
+            $sig = Get-AuthenticodeSignature -FilePath $file.FullName
+            Write-Host "$($file.Name): $($sig.Status) $($sig.SignerCertificate.Subject)"
+            if ($sig.Status -eq 'Valid') { $signed = $true }
+          }
+          if (-not $env:CSC_LINK -and $signed) { Write-Host 'unexpected signature without CSC_LINK' }
+          if (-not $env:CSC_LINK) { Write-Host '::warning::未配置签名证书，本次仅记录为测试构建' }
+          $lines = foreach ($file in $files) {
+            $hash = (Get-FileHash -Algorithm SHA256 -Path $file.FullName).Hash.ToLower()
+            "$hash  $($file.Name)"
+          }
+          $lines | Out-File -Encoding ascii release/desktop/SHA256SUMS.txt
+          Get-Content release/desktop/SHA256SUMS.txt
+
+      - name: Attest build provenance (Windows)
+        if: matrix.platform == 'win'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: release/desktop/*.exe
 
       - uses: actions/upload-artifact@v4
         with:
@@ -61,6 +104,7 @@ jobs:
           if-no-files-found: error
           path: |
             release/desktop/*.exe
+            release/desktop/SHA256SUMS.txt
             release/desktop/*.dmg
             release/desktop/*.AppImage
             release/desktop/*.deb
@@ -79,6 +123,7 @@ jobs:
           generate_release_notes: true
           files: |
             artifacts/**/*.exe
+            artifacts/**/SHA256SUMS.txt
             artifacts/**/*.dmg
             artifacts/**/*.AppImage
             artifacts/**/*.deb

@@ -1,0 +1,175 @@
+.coast-view {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  isolation: isolate;
+  overflow: hidden;
+  color: inherit;
+  background: transparent;
+  container-type: size;
+  --panel: #fffffff0;
+  --rim: #243a4e20;
+  --shadow: #182f4317;
+}
+.coast-view[data-night="true"] {
+  --panel: #17243ce8;
+  --rim: #c7e1ff3d;
+  --shadow: #06132742;
+  color-scheme: dark;
+}
+.coast-view canvas {
+  position: absolute;
+  left: 0;
+  pointer-events: none;
+  width: 100%;
+  height: 100%;
+}
+/* Keep the centre unpainted, even when the city scene is selected in light mode. */
+.coast-view .coast-panorama {
+  bottom: 0;
+  height: min(59%, 37cqw, 440px);
+  opacity: .37;
+  filter: saturate(.64);
+}
+.coast-view[data-scene="beach"] .coast-panorama { opacity: .25; }
+.coast-view[data-night="true"] .coast-panorama { opacity: .46; }
+.coast-view .coast-branches {
+  top: 0;
+  opacity: .35;
+  filter: saturate(.64);
+  mask-image: linear-gradient(to right, #000, #000a 12%, transparent 20%, transparent 84%, #000a 95%, #000);
+}
+.coast-view .coast-air {
+  top: 0;
+  opacity: .42;
+  mask-image: linear-gradient(to right, #000, #000a 10%, transparent 21%, transparent 79%, #000a 90%, #000);
+}
+.coast-content {
+  position: absolute;
+  inset: 0 0 7%;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  text-align: center;
+}
+.coast-content > div { width: min(80%, 32rem); }
+.coast-content h1 {
+  font-size: clamp(1.3rem, 2.65cqw, 1.9rem);
+  font-weight: 600;
+  letter-spacing: .015em;
+  text-wrap: balance;
+  line-height: 1.45;
+}
+.coast-project {
+  display: flex;
+  justify-content: center;
+  gap: 7px;
+  align-items: center;
+  margin: 12px 0 0;
+  opacity: .79;
+  font-size: 14px;
+}
+.coast-project span, .coast-controls span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.coast-history {
+  border: 1px solid var(--rim);
+  background: var(--panel);
+  box-shadow: 0 3px 14px var(--shadow);
+  backdrop-filter: blur(14px);
+  border-radius: 16px;
+  pointer-events: auto;
+}
+.coast-controls {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  opacity: .62;
+  transition: opacity .2s;
+  display: flex;
+  align-items: center;
+  font-size: 12px;
+  max-width: calc(100% - 32px);
+  border-radius: 20px;
+}
+.coast-controls:hover, .coast-controls:focus-within { opacity: 1; }
+.coast-controls label, .coast-controls button, .coast-recents summary {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 6px;
+  padding: 0 9px;
+  height: 34px;
+  border-radius: 20px;
+  cursor: pointer;
+}
+.coast-controls button, .coast-controls label:first-child, .coast-controls svg { flex-shrink: 0; }
+.coast-controls label:after {
+  content: '';
+  position: absolute;
+  right: 0;
+  height: 14px;
+  width: 1px;
+  background: var(--rim);
+}
+.coast-controls select { cursor: pointer; position: absolute; inset: 0; width: 100%; opacity: 0; }
+.coast-controls label:focus-within { outline: 2px solid currentColor; }
+.coast-controls :is(label,button):hover, .coast-history button:hover, .coast-recents summary:hover {
+  background: var(--rim);
+}
+.coast-recents {
+  position: relative;
+  pointer-events: auto;
+  margin: 16px auto 0;
+  color: inherit;
+  width: fit-content;
+  border-radius: 20px;
+  font-size: 13px;
+}
+.coast-recents[open] summary svg:last-child { transform: rotate(180deg); }
+.coast-history {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: calc(100% + 6px);
+  width: min(400px, 88cqw);
+  max-height: 32cqh;
+  overflow: auto;
+  padding: 6px;
+  text-align: left;
+}
+.coast-history button {
+  display: flex;
+  width: 100%;
+  padding: 10px;
+  gap: 10px;
+  justify-content: space-between;
+  align-items: center;
+  border-radius: 10px;
+}
+.coast-history small { opacity: .74; white-space: nowrap; }
+.coast-content:has(details[open]) { z-index: 1; }
+@container (height < 350px) {
+  .coast-content { inset: 0 0 20%; }
+  .coast-project, .coast-recents { margin-top: 4px; }
+  .coast-history { max-height: 27cqh; }
+  .coast-controls { bottom: 6px; }
+}
+@container (height < 215px) {
+  .coast-content h1 { display: none; }
+  .coast-content { inset: 0 0 40%; }
+}
+@container (width < 550px) {
+  .coast-controls { bottom: 30px; max-width: 80%; }
+  .coast-controls label, .coast-controls button { padding: 0 6px; }
+  .coast-controls span { max-width: 96px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .coast-panorama { animation: coast-appear .72s ease-out; }
+}
+@keyframes coast-appear { from { opacity: 0; } }
