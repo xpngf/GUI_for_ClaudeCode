@@ -508,6 +508,14 @@
     "customModelsOnly": "Use only my models",
     "customModelsOnlyHint": "Hide the built-in {{provider}} models from every model picker and make your first model the default. Built-in models stay listed until you add a model.",
     "builtInModelsHidden": "Hidden from model pickers while “Use only my models” is on.",
-    "customModelsOnlyFailed": "Unable to change this setting."
+    "customModelsOnlyFailed": "Unable to change this setting.",
+    "title": "Model library",
+    "description": "Add the model IDs your provider supports. Built-in models stay locked.",
+    "modelName": "Model name",
+    "modelNamePlaceholder": "e.g. GPT-5.5 Pro",
+    "modelId": "Model ID",
+    "modelIdPlaceholder": "e.g. gpt-5.5-pro",
+    "modelIdHint": "Use the exact identifier accepted by the provider CLI. IDs cannot contain spaces.",
+    "modelIdSpacesError": "Model ID cannot contain spaces."
   }
 }

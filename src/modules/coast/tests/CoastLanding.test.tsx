@@ -1,69 +1,86 @@
-import { act, fireEvent, render } from '@testing-library/react';
-import { afterEach, expect, test, vi } from 'vitest';
+import { cleanup, fireEvent, render } from '@testing-library/react';
+import { afterEach, expect, test } from 'vitest';
 
 import { CoastLanding } from '@/modules/coast/CoastLanding';
-import { useCoast } from '@/modules/coast/hooks/useCoast';
-import { paintBranches } from '@/modules/coast/utils/branches';
-import { paintMotion } from '@/modules/coast/utils/motion';
+import { resolveCoast, useCoast } from '@/modules/coast/hooks/useCoast';
 
-vi.mock('@/modules/coast/utils/branches', () => ({ paintBranches: vi.fn() }));
-vi.mock('@/modules/coast/utils/motion', () => ({ paintMotion: vi.fn() }));
-vi.mock('@/modules/coast/utils/landscape', () => ({ paintCoast: () => ({}) }));
-
-function Landing() {
+function Landing({ dark = false }: { dark?: boolean }) {
   const coast = useCoast();
   if (!coast.preferences.enabled) return null;
-  return <CoastLanding coast={coast} dark={false}>新会话</CoastLanding>;
+  return <CoastLanding coast={coast} dark={dark}>新会话</CoastLanding>;
 }
 
 afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
+  cleanup();
   localStorage.clear();
 });
 
-test('branches grow once, motion continues, only a new season restarts growth', () => {
-  let elapsed = 0;
-  let tick: FrameRequestCallback = () => {};
-  const initial = performance.now();
-  vi.spyOn(performance, 'now').mockImplementation(() => initial + elapsed);
-  vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => { tick = cb; return 1; });
-  vi.stubGlobal('cancelAnimationFrame', vi.fn());
-  vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
-  vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(850);
-  vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(560);
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(function (this: HTMLCanvasElement) {
-    return { canvas: this, setTransform: vi.fn() } as unknown as CanvasRenderingContext2D;
-  });
+test('every location and season has a distinct local WebP in the bundle', () => {
+  const assets = import.meta.glob('@/modules/coast/images/*.webp');
+  const date = new Date(2026, 11, 31);
+  const { scenes, seasons } = resolveCoast(date, 'Asia/Shanghai', '');
+  const urls = new Set<string>();
+  for (const scene of Object.keys(scenes)) {
+    for (const season of Object.keys(seasons)) {
+      const { landscapeUrl } = resolveCoast(date, 'Asia/Shanghai', JSON.stringify({ scene, season }));
+      const fileName = `${scene}-${season}.webp`;
+      expect(Object.keys(assets).some(path => path.endsWith('/' + fileName))).toBe(true);
+      expect(landscapeUrl).toContain(fileName);
+      urls.add(landscapeUrl);
+    }
+  }
+  expect(urls.size).toBe(20);
+});
+
+test('season and location switches replace one static landscape, keeping the greeting and theme independent', () => {
   localStorage.setItem('visual-claude.coast.v1', '{"scene":"beach","season":"winter"}');
-  const current = () => vi.mocked(paintBranches).mock.calls.slice(-1)[0]?.[4];
-  const draw = (ms: number) => { elapsed += ms; act(() => tick(performance.now())); };
   const screen = render(<Landing />);
-  expect(current()).toBe(0);
-  draw(2800);
-  expect(current()).toBeCloseTo(.5);
+  const photo = () => screen.container.querySelector<HTMLElement>('.coast-landscape')?.style.backgroundImage;
+  expect(photo()).toContain('beach-winter.webp');
+  expect(screen.container.querySelector('canvas')).toBeNull();
+  fireEvent.change(screen.getByLabelText('选择季节'), { target: { value: 'spring' } });
+  expect(photo()).toContain('beach-spring.webp');
   fireEvent.click(screen.getByLabelText('换一景'));
-  expect(current()).toBeCloseTo(.5);
-  draw(3200);
-  expect(current()).toBe(1);
-  vi.mocked(paintBranches).mockClear();
-  vi.mocked(paintMotion).mockClear();
-  draw(20000);
-  expect(paintMotion).toHaveBeenCalled();
-  expect(paintBranches).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByLabelText('换一景'));
-  expect(current()).toBe(1);
+  expect(photo()).toContain('laoshan-spring.webp');
+  fireEvent.change(screen.getByLabelText('选择青岛风景'), { target: { value: 'beacon' } });
+  expect(photo()).toContain('beacon-spring.webp');
+  screen.rerender(<Landing dark />);
+  expect(screen.container.querySelector('[data-night="true"]')).not.toBeNull();
+  expect(photo()).toContain('beacon-spring.webp');
+  expect(screen.container.querySelectorAll('.coast-landscape')).toHaveLength(1);
+  expect(screen.getByText('新会话')).toBeTruthy();
   screen.unmount();
-  const again = render(<Landing />);
-  expect(current()).toBe(1);
-  fireEvent.change(again.getByLabelText('选择季节'), { target: { value: 'spring' } });
-  expect(current()).toBe(0);
-  draw(5900);
-  expect(current()).toBe(1);
-  act(() => {
-    localStorage.setItem('visual-claude.coast.v1', '{"enabled":false}');
-    window.dispatchEvent(new Event('coast:changed'));
-  });
-  expect(again.container.querySelector('canvas')).toBeNull();
-  expect(cancelAnimationFrame).toHaveBeenCalled();
+  const reopened = render(<Landing />);
+  expect(reopened.container.querySelector<HTMLElement>('.coast-landscape')?.style.backgroundImage).toContain('beacon-spring.webp');
+});
+
+test('disabling landscapes does not mount an image or scene controls', () => {
+  localStorage.setItem('visual-claude.coast.v1', '{"enabled":false}');
+  const screen = render(<Landing />);
+  expect(screen.container.querySelector('.coast-landscape')).toBeNull();
+  expect(screen.queryByLabelText('选择季节')).toBeNull();
+});
+
+test('换一景 on a fixed scene cycles temporarily without overwriting the fixed preference', () => {
+  localStorage.setItem('visual-claude.coast.v1', '{"scene":"beach","season":"spring"}');
+  const screen = render(<Landing />);
+  const photo = () => screen.container.querySelector<HTMLElement>('.coast-landscape')?.style.backgroundImage;
+  const nextButton = screen.getByLabelText('换一景');
+  expect(nextButton.getAttribute('title')).toContain('不改变固定的景点');
+
+  // beach → laoshan → zhushan → beacon → plaza → 回到固定的 beach
+  const expected = ['beach', 'laoshan', 'zhushan', 'beacon', 'plaza', 'beach'];
+  for (const scene of expected.slice(1)) {
+    fireEvent.click(nextButton);
+    expect(photo()).toContain(`${scene}-spring.webp`);
+    expect((screen.getByLabelText('选择青岛风景') as HTMLSelectElement).value).toBe('beach');
+    expect(JSON.parse(localStorage.getItem('visual-claude.coast.v1') ?? '{}').scene).toBe('beach');
+  }
+
+  // 换一个后重新加载，仍显示保存的固定地点而不是临时预览。
+  fireEvent.click(nextButton);
+  expect(photo()).toContain('laoshan-spring.webp');
+  screen.unmount();
+  const reloaded = render(<Landing />);
+  expect(reloaded.container.querySelector<HTMLElement>('.coast-landscape')?.style.backgroundImage).toContain('beach-spring.webp');
 });

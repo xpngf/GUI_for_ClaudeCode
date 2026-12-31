@@ -14,6 +14,12 @@ import type {
   ProviderModelsDefinition,
 } from '@/shared/types';
 
+// 本机产品只启用 Claude；这些用例覆盖多提供商的推理级别声明，测试中放开全部提供商。
+vi.mock('@/shared/enabledProviders', () => ({
+  ENABLED_PROVIDERS: ['claude', 'codex', 'cursor', 'opencode'],
+  is_provider_enabled: (provider: string) => ['claude', 'codex', 'cursor', 'opencode'].includes(provider),
+}));
+
 /**
  * Custom models used to carry no effort metadata, so the composer hid its
  * Reasoning section for them (#1294). These tests pin both halves of the fix

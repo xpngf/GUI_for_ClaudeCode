@@ -36,6 +36,29 @@ test('manual choices take precedence, invalid settings reset safely', () => {
   expect(resolveCoast(date, 'UTC', 'broken').preferences.scene).toBe('daily');
 });
 
+test('next on a fixed scene previews other scenes without changing the saved preference', () => {
+  localStorage.setItem('visual-claude.coast.v1', '{"scene":"plaza","season":"summer"}');
+  const { result, unmount } = renderHook(useCoast);
+  expect(result.current.scene).toBe('plaza');
+
+  act(() => result.current.next());
+  expect(result.current.scene).toBe('beach');
+  expect(result.current.preferences.scene).toBe('plaza');
+  expect(JSON.parse(localStorage.getItem('visual-claude.coast.v1') ?? '{}').scene).toBe('plaza');
+
+  // 换季等其它设置变动保留临时预览。
+  act(() => result.current.update({ season: 'winter' }));
+  expect(result.current.scene).toBe('beach');
+  expect(result.current.season).toBe('winter');
+
+  // 主动选择固定地点会清除临时预览并保存新选择。
+  act(() => result.current.update({ scene: 'beacon' }));
+  expect(result.current.scene).toBe('beacon');
+  unmount();
+  const reloaded = renderHook(useCoast);
+  expect(reloaded.result.current.scene).toBe('beacon');
+});
+
 test('midnight updates the season, the next button preserves daily rotation and fixed settings survive remounts', () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date(2026, 10, 30, 23, 59, 59));

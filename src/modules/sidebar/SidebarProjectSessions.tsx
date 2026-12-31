@@ -393,7 +393,7 @@ export default function SidebarProjectSessions({
               onClick={() => onLoadMoreSessions(project.projectId)}
               disabled={isLoadingMoreSessions}
             >
-              {isLoadingMoreSessions ? t('sessions.loadingSessions') : t('sessions.loadMore', '加载更多会话')}
+              {isLoadingMoreSessions ? t('sessions.loadingSessions') : t('sessions.loadMore', 'Load more sessions')}
             </Button>
           )}
         </>

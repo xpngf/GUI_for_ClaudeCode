@@ -4,13 +4,14 @@ import {
   MAX_SPLIT_PANES,
   addSplitPane,
   deserializeSplitPanes,
+  excludeSessionFromSplitPanes,
   parseSplitPanePayload,
   removeSplitPane,
   resizeSplitPane,
   serializeSplitPanes,
   type SplitPane,
   type SplitPanePayload,
-} from '../utils/splitPanes';
+} from '@/modules/project-workspace/utils/splitPanes';
 
 const payload = (sessionId: string): SplitPanePayload => ({
   projectId: 'project-1',
@@ -62,6 +63,38 @@ describe('splitPanes', () => {
     expect(panes.find((pane) => pane.paneId === 'pane-1')?.widthPercent).toBe(70);
     panes = removeSplitPane(panes, 'pane-1');
     expect(panes.map((pane) => pane.paneId)).toEqual(['pane-2']);
+  });
+
+  it('keeps fractional widths while resizing so slow drags are not rounded away', () => {
+    let panes = addSplitPane([], payload('s1'), 'pane-1').panes;
+    panes = resizeSplitPane(panes, 'pane-1', 50 + 0.1);
+    expect(panes[0].widthPercent).toBe(50.1);
+    panes = resizeSplitPane(panes, 'pane-1', 50.1 + 0.2);
+    expect(panes[0].widthPercent).toBe(50.3);
+    panes = resizeSplitPane(panes, 'pane-1', 69.999);
+    expect(panes[0].widthPercent).toBe(70);
+    panes = resizeSplitPane(panes, 'pane-1', 19.999);
+    expect(panes[0].widthPercent).toBe(20);
+  });
+
+  it('drops duplicate panes when deserializing saved history', () => {
+    const saved = [
+      { ...payload('s1'), paneId: 'pane-1', widthPercent: 50 },
+      { ...payload('s1'), paneId: 'pane-2', widthPercent: 40 },
+      { ...payload('s2'), paneId: 'pane-3', widthPercent: 30 },
+    ];
+    const restored = deserializeSplitPanes(JSON.stringify(saved));
+    expect(restored.map((pane) => pane.paneId)).toEqual(['pane-1', 'pane-3']);
+  });
+
+  it('excludes a session that is shown in the primary pane', () => {
+    const panes = addSplitPane(
+      addSplitPane([], payload('s1'), 'pane-1').panes,
+      { ...payload('s2'), projectId: 'project-2' },
+      'pane-2',
+    ).panes;
+    expect(excludeSessionFromSplitPanes(panes, 'project-1', 's1').map((pane) => pane.paneId)).toEqual(['pane-2']);
+    expect(excludeSessionFromSplitPanes(panes, 'project-2', 's1')).toHaveLength(2);
   });
 
   it('serializes non-sensitive identifiers and drops panes whose session vanished', () => {

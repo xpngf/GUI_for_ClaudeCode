@@ -5,6 +5,12 @@ import { afterEach, beforeEach, test, vi } from 'vitest';
 
 import { resetUserPreferences, writeUserPreference } from '@/shared/userSettings';
 
+// 本机产品只启用 Claude；这里验证多提供商各自的模型记忆，测试中放开全部提供商。
+vi.mock('@/shared/enabledProviders', () => ({
+  ENABLED_PROVIDERS: ['claude', 'codex', 'cursor', 'opencode'],
+  is_provider_enabled: (provider: string) => ['claude', 'codex', 'cursor', 'opencode'].includes(provider),
+}));
+
 /**
  * The four per-provider default models used to be four useState slots with four
  * copy-pasted reconciliation effects and a four-branch setter. They are now one

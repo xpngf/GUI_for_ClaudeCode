@@ -382,7 +382,15 @@
     "customModelsOnly": "仅使用我的模型",
     "customModelsOnlyHint": "在所有模型选择器中隐藏 {{provider}} 的内置模型，并将您的第一个模型设为默认模型。在您添加模型之前，内置模型仍会显示。",
     "builtInModelsHidden": "开启“仅使用我的模型”时，这些模型不会出现在模型选择器中。",
-    "customModelsOnlyFailed": "无法更改此设置。"
+    "customModelsOnlyFailed": "无法更改此设置。",
+    "title": "模型库",
+    "description": "添加你的供应商支持的模型 ID。内置模型保持锁定。",
+    "modelName": "模型名称",
+    "modelNamePlaceholder": "例如 GPT-5.5 Pro",
+    "modelId": "模型 ID",
+    "modelIdPlaceholder": "例如 gpt-5.5-pro",
+    "modelIdHint": "填写供应商 CLI 接受的确切标识符，不能包含空格。",
+    "modelIdSpacesError": "模型 ID 不能包含空格。"
   },
   "interactive": {
     "title": "交互提示",

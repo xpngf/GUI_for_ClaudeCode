@@ -2044,9 +2044,9 @@ type TaskPriority = 'high' | 'medium' | 'low' | string;
 
 // ---------------------------
 //----------------- LOCAL SEASONAL LANDSCAPES ------------
-/** A specific Qingdao illustration, independent of the seasonal overlay. */
+/** The Qingdao location used by the new conversation background and its settings preview. */
 export type CoastScene = 'plaza' | 'beach' | 'laoshan' | 'zhushan' | 'beacon';
-/** The resolved season controls the colour, growth and ambient motion. */
+/** Selects the seasonal photograph-style asset for the current location. */
 export type CoastSeason = 'spring' | 'summer' | 'autumn' | 'winter';
 /** Stored per device. Offset advances daily rotation without locking a scene. */
 export type CoastPreferences = {

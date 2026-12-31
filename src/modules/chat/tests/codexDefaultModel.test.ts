@@ -6,6 +6,12 @@ import { afterEach, beforeEach, test, vi } from 'vitest';
 import { resetUserPreferences, writeUserPreference } from '@/shared/userSettings';
 import type { ProviderModelsDefinition } from '@/shared/types';
 
+// 本机产品只启用 Claude；这里验证 Codex 的默认模型回退，测试中放开全部提供商。
+vi.mock('@/shared/enabledProviders', () => ({
+  ENABLED_PROVIDERS: ['claude', 'codex', 'cursor', 'opencode'],
+  is_provider_enabled: (provider: string) => ['claude', 'codex', 'cursor', 'opencode'].includes(provider),
+}));
+
 /**
  * The Codex CLI that CloudCLI bundles has no metadata for gpt-5.4, so the
  * server catalog no longer lists GPT-5.4, and any model the CLI does not know

@@ -53,6 +53,34 @@ async function copyIfExists(relativePath) {
   return true;
 }
 
+
+/** 递归删除暂存目录里的测试、快照与中间产物，减小安装包体积并保留运行所需资源。 */
+async function pruneDirectory(dirPath) {
+  let entries;
+  try {
+    entries = await fs.readdir(dirPath, { withFileTypes: true });
+  } catch {
+    return;
+  }
+  for (const entry of entries) {
+    const full = path.join(dirPath, entry.name);
+    if (entry.isDirectory()) {
+      if (entry.name === 'tests' || entry.name === '__tests__' || entry.name === '__snapshots__' || entry.name === '.cache') {
+        await fs.rm(full, { recursive: true, force: true });
+        continue;
+      }
+      await pruneDirectory(full);
+    } else if (
+      /\.test\.(js|mjs|cjs|ts)$/.test(entry.name)
+      || entry.name.endsWith('.map')
+      || entry.name.endsWith('.tsbuildinfo')
+      || entry.name.endsWith('.d.ts')
+    ) {
+      await fs.rm(full, { force: true });
+    }
+  }
+}
+
 async function copyNodeModule(packageName) {
   const parts = packageName.split('/');
   const source = path.join(rootDir, 'node_modules', ...parts);
@@ -105,7 +133,13 @@ function buildDesktopPackageJson(copiedOptionalDependencies) {
         'dist-server/**',
         'node_modules/**',
         '!dist-server/**/*.map',
+        '!dist-server/**/*.test.js',
+        '!dist-server/**/tests/**',
+        '!dist-server/**/__snapshots__/**',
+        '!dist-server/**/*.tsbuildinfo',
         '!node_modules/**/*.map',
+        '!node_modules/**/*.test.js',
+        '!node_modules/**/tests/**',
         'package.json',
       ],
       // 只保留中文与英文界面语言包，其余 locale 不进入安装包。
@@ -129,6 +163,8 @@ await copyRequired('dist');
 await copyRequired('public');
 // 服务端构建产物：桌面应用启动时直接运行它，而不是去下载上游的服务端包。
 await copyRequired('dist-server');
+// 排除测试、快照、sourcemap 与编译中间文件（保留迁移脚本、许可证与运行资源）
+await pruneDirectory(path.join(stageDir, 'dist-server'));
 
 /**
  * 复制生产依赖。electron-builder 只打包 stage 里已有的 node_modules，

@@ -12,8 +12,11 @@ import type { SettingsMainTab, UiMode } from '@/shared/types';
  * - 简洁：单页对话，只留问候、最近会话和输入框，适合只想聊天的人。
  * - 正常：侧栏加聊天，不显示权限、强度、文件、Git 等高级入口。
  * - 专业：全部界面，包括终端、浏览器、任务、插件。
+ *
+ * 默认用简洁模式：一打开就是无侧栏的「今天，从哪里开始？」单页，
+ * 需要侧栏、文件、终端等入口时再在设置里切到正常或专业。
  */
-export const DEFAULT_UI_MODE: UiMode = 'normal';
+export const DEFAULT_UI_MODE: UiMode = 'simple';
 
 const UI_MODE_VALUES: UiMode[] = ['simple', 'normal', 'professional'];
 

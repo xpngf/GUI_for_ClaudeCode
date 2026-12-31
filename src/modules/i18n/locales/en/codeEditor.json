@@ -23,6 +23,7 @@
     "exitFullscreen": "Exit fullscreen",
     "fullscreen": "Fullscreen",
     "close": "Close",
+    "dragToResize": "Drag to resize",
     "previewMarkdown": "Preview markdown",
     "editMarkdown": "Edit markdown",
     "previewHtml": "Open HTML preview in new tab"

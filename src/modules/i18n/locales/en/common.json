@@ -399,6 +399,7 @@
       "stopped": "no result"
     },
     "stoppedHint": "The run ended before this workflow reported back",
+    "agentStoppedHint": "The run ended before this agent reported back",
     "phases": "Phases",
     "agents": "Agents",
     "agentsFinished_one": "{{finished}} of {{count}} agent finished",

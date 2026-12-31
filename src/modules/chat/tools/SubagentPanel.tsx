@@ -1,4 +1,5 @@
 import { memo, useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Bot, ChevronRight, CircleAlert, CircleCheck, CircleDashed } from 'lucide-react';
 
 import type { DiffLine, LiveTaskStatus, Project, SubagentActivity, SubagentInfo, ToolResult } from '@/shared/types';
@@ -83,6 +84,7 @@ export const SubagentPanel = memo(({
   createDiff,
   selectedProject,
 }: SubagentPanelProps) => {
+  const { t } = useTranslation('common');
   // Collapsed by default: an agent is a summary of work, and its detail is
   // only wanted on demand.
   const isExporting = useIsExportingTranscript();
@@ -147,7 +149,10 @@ export const SubagentPanel = memo(({
           ) : status === 'stopped' ? (
             // Neither a spinner nor a check mark: the agent never reported and
             // the process it ran in is gone, so there is no outcome to draw.
-            <span title="运行结束时这个子代理还没有回报" className="flex items-center gap-1">
+            <span
+              title={t('workflow.agentStoppedHint', 'The run ended before this agent reported back')}
+              className="flex items-center gap-1"
+            >
               <CircleDashed className="h-3 w-3" />
               no result
             </span>

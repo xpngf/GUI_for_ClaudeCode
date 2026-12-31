@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 
 import { act, renderHook } from '@testing-library/react';
-import { beforeEach, test } from 'vitest';
+import { beforeEach, test, vi } from 'vitest';
 
 import { useSelectedProvider } from '@/shared/hooks/useSelectedProvider';
 import { writeSelectedProvider } from '@/shared/selectedProvider';
@@ -10,6 +10,12 @@ import {
   subscribeToUserPreferences,
   writeUserPreference,
 } from '@/shared/userSettings';
+
+// 本机产品只启用 Claude；这组测试验证多提供商的选择订阅逻辑，测试中放开全部提供商。
+vi.mock('@/shared/enabledProviders', () => ({
+  ENABLED_PROVIDERS: ['claude', 'codex', 'cursor', 'opencode'],
+  is_provider_enabled: (provider: string) => ['claude', 'codex', 'cursor', 'opencode'].includes(provider),
+}));
 
 /**
  * The receiving half of the provider-selection contract.

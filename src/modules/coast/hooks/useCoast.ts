@@ -6,7 +6,7 @@ const SCENES: Record<CoastScene, string> = {
   plaza: '五四广场',
   beach: '第三海水浴场 · 城市夜景',
   laoshan: '崂山山海',
-  zhushan: '珠山杜鹃',
+  zhushan: '大珠山',
   beacon: '小青岛灯塔',
 };
 const SEASONS: Record<CoastSeason, string> = {
@@ -63,7 +63,7 @@ function isSouthern(zone: string) {
     || /^(Indian\/(Mauritius|Reunion|Antananarivo|Comoro|Mayotte|Mahe|Kerguelen|Chagos|Cocos|Christmas)|Atlantic\/(Stanley|South_Georgia|St_Helena)|Asia\/(Jakarta|Jayapura|Makassar|Dili))$/.test(zone);
 }
 
-export function resolveCoast(now: Date, zone: string, raw: string) {
+export function resolveCoast(now: Date, zone: string, raw: string, sceneOverride?: CoastScene | null) {
   const preferences = decode(raw);
   const south = preferences.hemisphere === 'auto' ? isSouthern(zone) : preferences.hemisphere === 'south';
   const seasons = Object.keys(SEASONS) as CoastSeason[];
@@ -77,8 +77,17 @@ export function resolveCoast(now: Date, zone: string, raw: string) {
   const index = preferences.scene === 'daily'
     ? ((day + preferences.offset) % scenes.length + scenes.length) % scenes.length
     : scenes.indexOf(preferences.scene);
+  // 「换一景」在固定地点上只是当次预览：显示 override，不改写保存的固定地点。
+  const override = preferences.scene !== 'daily'
+    && sceneOverride
+    && Object.prototype.hasOwnProperty.call(SCENES, sceneOverride)
+    ? sceneOverride
+    : null;
+  const scene = override ?? scenes[index];
+  // Vite fingerprints each photo separately. Only the selected URL is used by the browser.
+  const landscapeUrl = new URL(`../images/${scene}-${season}.webp`, import.meta.url).href;
   return {
-    preferences, scene: scenes[index], season, south, scenes: SCENES, seasons: SEASONS, update,
+    preferences, scene, season, landscapeUrl, south, scenes: SCENES, seasons: SEASONS, update,
     next: () => update(preferences.scene === 'daily'
       ? { offset: (preferences.offset + 1) % scenes.length }
       : { scene: scenes[(index + 1) % scenes.length] }),
@@ -89,6 +98,9 @@ export function useCoast() {
   const raw = useSyncExternalStore(subscribe, snapshot, () => '');
   // The clock can change while the page stays mounted, including after sleep.
   const [now, setNow] = useState(() => new Date());
+  // 「换一景」在固定地点上的单次临时预览：只保存在组件内存里，不写 localStorage，
+  // 重新加载后回到保存的固定地点；记录所基于的固定地点，固定地点变了预览自动失效。
+  const [scenePreview, setScenePreview] = useState<{ fixed: CoastScene; scene: CoastScene } | null>(null);
   useEffect(() => {
     let timer: number;
     function refresh() {
@@ -107,5 +119,30 @@ export function useCoast() {
       document.removeEventListener('visibilitychange', refresh);
     };
   }, []);
-  return resolveCoast(now, Intl.DateTimeFormat().resolvedOptions().timeZone, raw);
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const base = resolveCoast(now, zone, raw);
+  const fixedScene = base.preferences.scene === 'daily' ? null : base.preferences.scene;
+  const preview = scenePreview && scenePreview.fixed === fixedScene ? scenePreview.scene : null;
+  const resolved = preview ? resolveCoast(now, zone, raw, preview) : base;
+
+  const updateWithPreviewReset = (patch: Partial<CoastPreferences>) => {
+    // 用户主动选择地点（或切回每日换景）时，丢弃临时预览。
+    if ('scene' in patch) setScenePreview(null);
+    resolved.update(patch);
+  };
+
+  const nextWithPreview = () => {
+    if (resolved.preferences.scene === 'daily') {
+      setScenePreview(null);
+      resolved.next();
+      return;
+    }
+    // 固定地点：只在本次会话里临时换景，保存的固定地点保持不变。
+    const order = Object.keys(SCENES) as CoastScene[];
+    const upcoming = order[(order.indexOf(resolved.scene) + 1) % order.length];
+    const fixed = resolved.preferences.scene;
+    setScenePreview(upcoming === fixed ? null : { fixed, scene: upcoming });
+  };
+
+  return { ...resolved, update: updateWithPreviewReset, next: nextWithPreview };
 }

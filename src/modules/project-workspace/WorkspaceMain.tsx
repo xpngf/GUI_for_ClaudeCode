@@ -24,6 +24,7 @@ import {
   SPLIT_PANES_STORAGE_KEY,
   addSplitPane,
   deserializeSplitPanes,
+  excludeSessionFromSplitPanes,
   parseSplitPanePayload,
   removeSplitPane,
   resizeSplitPane,
@@ -93,8 +94,10 @@ function WorkspaceMain({
   const [revealDirectory, setRevealDirectory] = useState<DirectoryRevealRequest | null>(null);
 
   // 多会话分屏：最多 4 个窗格（主窗格 + 最多 3 个附加窗格）。只持久化非敏感标识，
-  // 启动时不自动恢复，历史分屏可手动恢复。
-  const [splitPanes, setSplitPanes] = useState<SplitPane[]>(() => {
+  // 启动时不自动恢复，历史分屏需通过「恢复分屏」入口手动恢复。
+  const [splitPanes, setSplitPanes] = useState<SplitPane[]>([]);
+  // 上次会话保存的分屏记录：只在启动时读取用于展示手动恢复入口，不会被自动渲染。
+  const [savedSplitPanes, setSavedSplitPanes] = useState<SplitPane[]>(() => {
     try {
       return deserializeSplitPanes(localStorage.getItem(SPLIT_PANES_STORAGE_KEY));
     } catch {
@@ -102,6 +105,14 @@ function WorkspaceMain({
     }
   });
   const [splitNotice, setSplitNotice] = useState<string | null>(null);
+  // 正在把侧栏会话拖进工作区：用来高亮主窗格并提示「松开即可分屏」。
+  const [isSessionDragOver, setIsSessionDragOver] = useState(false);
+  // 拖拽结束时（松手或按 Esc 取消）统一清掉高亮提示，即使拖到了工作区外。
+  useEffect(() => {
+    const clearDragHint = () => setIsSessionDragOver(false);
+    document.addEventListener('dragend', clearDragHint);
+    return () => document.removeEventListener('dragend', clearDragHint);
+  }, []);
   // 窄屏折叠为可切换标签，不丢失草稿
   const [isNarrowScreen, setIsNarrowScreen] = useState(() => (
     typeof window !== 'undefined' ? window.matchMedia('(max-width: 1000px)').matches : false
@@ -117,57 +128,66 @@ function WorkspaceMain({
   const splitPanesRef = useRef(splitPanes);
   splitPanesRef.current = splitPanes;
   const paneRefs = useRef(new Map<string, HTMLDivElement>());
+  // 分屏行的容器宽度用于把拖动像素换算成百分比。
+  const splitContainerRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
+  // 所有分屏变更都经由这里同步状态与 localStorage，避免启动时用空数组覆盖历史记录。
+  const commitSplitPanes = useCallback((next: SplitPane[]) => {
+    splitPanesRef.current = next;
+    setSplitPanes(next);
     try {
-      localStorage.setItem(SPLIT_PANES_STORAGE_KEY, serializeSplitPanes(splitPanes));
+      localStorage.setItem(SPLIT_PANES_STORAGE_KEY, serializeSplitPanes(next));
     } catch {
       // 本地存储不可用时仅影响记忆，不影响当前分屏
     }
-  }, [splitPanes]);
+  }, []);
+
+  // 同一会话只允许出现在一个窗格：主窗格选中的会话已经开在副窗格时，
+  // 关闭对应副窗格，让会话回到主窗格，而不是两个窗格同时显示。
+  useEffect(() => {
+    const projectId = selectedProject?.projectId;
+    const sessionId = selectedSession?.id;
+    if (!projectId || !sessionId) return;
+    const current = splitPanesRef.current;
+    const duplicate = current.find((pane) => pane.projectId === projectId && pane.sessionId === sessionId);
+    if (!duplicate) return;
+    commitSplitPanes(excludeSessionFromSplitPanes(current, projectId, sessionId));
+    setActiveSplitPaneId((active) => (active === duplicate.paneId ? null : active));
+    setSplitNotice('该会话已在主窗格中打开，相关副窗格已关闭');
+  }, [selectedProject?.projectId, selectedSession?.id, commitSplitPanes]);
+
+  // 只有仍然存在于当前分屏中的窗格才能作为窄屏活动标签，防止关闭后残留的标签 id 隐藏主窗格。
+  const activePaneId = activeSplitPaneId
+    && splitPanes.some((pane) => pane.paneId === activeSplitPaneId)
+    ? activeSplitPaneId
+    : null;
 
   const handleWorkspaceDragOver = useCallback((event: React.DragEvent<HTMLDivElement>) => {
     const types = Array.from(event.dataTransfer.types || []);
     if (types.includes(SIDEBAR_SESSION_MIME)) {
       event.preventDefault();
       event.dataTransfer.dropEffect = 'move';
+      setIsSessionDragOver(true);
     }
   }, []);
 
+  // 把侧栏会话拖进工作区任意位置（主窗格或空白处）都切出新窗格；
+  // 拖到某个已有副窗格上则替换该窗格的会话（见 handlePaneDrop）。
   const handleWorkspaceDrop = useCallback((event: React.DragEvent<HTMLDivElement>) => {
     const raw = event.dataTransfer.getData(SIDEBAR_SESSION_MIME);
     if (!raw) return;
     event.preventDefault();
+    setIsSessionDragOver(false);
     const payload = parseSplitPanePayload(raw);
     if (!payload) return;
-    // 拖到当前主会话上不重复开窗格
     if (payload.sessionId === selectedSession?.id && payload.projectId === selectedProject?.projectId) {
+      setSplitNotice('该会话已在主窗格中打开');
       return;
-    }
-    // 主窗格分两种落点：靠左右边缘（25% 区域）切出新窗格；落在中央则切换当前主会话。
-    const target = event.target as HTMLElement | null;
-    const primaryElement = target?.closest?.('[data-split-primary="true"]') as HTMLElement | null;
-    if (primaryElement) {
-      const rect = primaryElement.getBoundingClientRect();
-      const edge_zone = Math.max(64, rect.width * 0.25);
-      const near_edge = event.clientX - rect.left < edge_zone
-        || rect.right - event.clientX < edge_zone;
-      if (!near_edge) {
-        if (payload.projectId === selectedProject?.projectId && onNavigateToSession) {
-          onNavigateToSession(payload.sessionId);
-          setActiveTab('chat');
-          setSplitNotice(null);
-          return;
-        }
-        if (payload.projectId !== selectedProject?.projectId) {
-          setSplitNotice('不同项目的会话请拖到左右边缘切出新窗格');
-          return;
-        }
-      }
     }
     const result = addSplitPane(splitPanesRef.current, payload);
     if (result.added) {
-      setSplitPanes(result.panes);
+      commitSplitPanes(result.panes);
+      setSavedSplitPanes([]);
       setSplitNotice(null);
       setActiveTab('chat');
     } else if (result.reason === 'duplicate') {
@@ -175,7 +195,7 @@ function WorkspaceMain({
     } else if (result.reason === 'max') {
       setSplitNotice('最多同时显示 4 个窗格，请先关闭一个窗格');
     }
-  }, [onNavigateToSession, selectedProject?.projectId, selectedSession?.id, setActiveTab]);
+  }, [commitSplitPanes, selectedProject?.projectId, selectedSession?.id, setActiveTab]);
 
   /** 把拖来的会话放到指定附加窗格的中央：替换该窗格的会话，不新增窗格。 */
   const handlePaneDrop = useCallback((event: React.DragEvent<HTMLDivElement>, paneId: string) => {
@@ -183,6 +203,7 @@ function WorkspaceMain({
     if (!raw) return;
     event.preventDefault();
     event.stopPropagation();
+    setIsSessionDragOver(false);
     const payload = parseSplitPanePayload(raw);
     if (!payload) return;
     if (payload.sessionId === selectedSession?.id && payload.projectId === selectedProject?.projectId) {
@@ -196,11 +217,12 @@ function WorkspaceMain({
       setSplitNotice('该会话已在其他窗格中打开');
       return;
     }
-    setSplitPanes((current) => current.map((pane) => (
+    commitSplitPanes(panes.map((pane) => (
       pane.paneId === paneId ? { ...pane, ...payload } : pane
     )));
+    setSavedSplitPanes([]);
     setSplitNotice(null);
-  }, [selectedProject?.projectId, selectedSession?.id]);
+  }, [commitSplitPanes, selectedProject?.projectId, selectedSession?.id]);
 
   const handlePaneDragOver = useCallback((event: React.DragEvent<HTMLDivElement>) => {
     const types = Array.from(event.dataTransfer.types || []);
@@ -208,25 +230,28 @@ function WorkspaceMain({
       event.preventDefault();
       event.stopPropagation();
       event.dataTransfer.dropEffect = 'move';
+      setIsSessionDragOver(true);
     }
   }, []);
 
   const closeSplitPane = useCallback((paneId: string) => {
-    setSplitPanes((current) => removeSplitPane(current, paneId));
-  }, []);
+    commitSplitPanes(removeSplitPane(splitPanesRef.current, paneId));
+    // 关闭的是当前活动窗格时切回主窗格；否则窄屏下主窗格会因残留的活动 id 一直隐藏。
+    setActiveSplitPaneId((current) => (current === paneId ? null : current));
+  }, [commitSplitPanes]);
 
   const startPaneResize = useCallback((event: React.MouseEvent, paneId: string) => {
     event.preventDefault();
-    const containerWidth = event.currentTarget.parentElement?.parentElement?.clientWidth || window.innerWidth;
-    let lastX = event.clientX;
+    const containerWidth = splitContainerRef.current?.clientWidth || window.innerWidth;
+    if (!containerWidth) return;
+    const startX = event.clientX;
+    const startWidth = splitPanesRef.current.find((pane) => pane.paneId === paneId)?.widthPercent;
+    if (startWidth === undefined) return;
     const onMove = (moveEvent: MouseEvent) => {
-      const deltaPercent = ((moveEvent.clientX - lastX) / containerWidth) * 100;
-      lastX = moveEvent.clientX;
-      setSplitPanes((current) => {
-        const pane = current.find((item) => item.paneId === paneId);
-        if (!pane) return current;
-        return resizeSplitPane(current, paneId, pane.widthPercent + deltaPercent);
-      });
+      // 分隔线贴附加窗格左侧：向左拖分隔线时该窗格变宽，所以用「起点 - 当前」计算位移，
+      // 并始终基于拖动起点计算总位移，避免每次小位移被取整吞掉。
+      const deltaPercent = ((startX - moveEvent.clientX) / containerWidth) * 100;
+      commitSplitPanes(resizeSplitPane(splitPanesRef.current, paneId, startWidth + deltaPercent));
     };
     const onUp = () => {
       window.removeEventListener('mousemove', onMove);
@@ -234,6 +259,28 @@ function WorkspaceMain({
     };
     window.addEventListener('mousemove', onMove);
     window.addEventListener('mouseup', onUp);
+  }, [commitSplitPanes]);
+
+  /** 手动恢复上次保存的分屏记录（启动时不自动恢复）。 */
+  const restoreSavedSplitPanes = useCallback(() => {
+    const restored = selectedProject?.projectId && selectedSession?.id
+      ? excludeSessionFromSplitPanes(savedSplitPanes, selectedProject.projectId, selectedSession.id)
+      : savedSplitPanes;
+    setSavedSplitPanes([]);
+    setActiveSplitPaneId(null);
+    commitSplitPanes(restored);
+    setSplitNotice(null);
+    setActiveTab('chat');
+  }, [commitSplitPanes, savedSplitPanes, selectedProject, selectedSession, setActiveTab]);
+
+  /** 放弃历史分屏记录，同时清掉本地存储，下次启动不再提示。 */
+  const dismissSavedSplitPanes = useCallback(() => {
+    setSavedSplitPanes([]);
+    try {
+      localStorage.removeItem(SPLIT_PANES_STORAGE_KEY);
+    } catch {
+      // 本地存储不可用时仅影响记忆，不影响当前分屏
+    }
   }, []);
 
   const paneProject = (pane: SplitPane): Project => (
@@ -379,6 +426,38 @@ function WorkspaceMain({
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div className={`flex min-h-0 min-w-[200px] flex-col overflow-hidden ${editorExpanded ? 'hidden' : ''} flex-1`}>
           <div className={`h-full ${is_simple_mode || activeTab === 'chat' ? 'block' : 'hidden'}`}>
+            {!is_simple_mode && splitPanes.length === 0 && savedSplitPanes.length > 0 && (
+              <div
+                data-testid="split-restore-banner"
+                className="flex items-center justify-between gap-2 border-b border-border/60 bg-muted/40 px-3 py-1 text-xs text-muted-foreground"
+              >
+                <span>上次保存了 {savedSplitPanes.length} 个分屏窗格，启动时不会自动恢复。</span>
+                <span className="flex shrink-0 items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={restoreSavedSplitPanes}
+                    className="rounded px-2 py-0.5 text-primary hover:bg-accent"
+                  >
+                    恢复分屏
+                  </button>
+                  <button
+                    type="button"
+                    onClick={dismissSavedSplitPanes}
+                    className="rounded px-2 py-0.5 hover:bg-accent"
+                  >
+                    忽略
+                  </button>
+                </span>
+              </div>
+            )}
+            {isSessionDragOver && !is_simple_mode && (
+              <div
+                data-testid="split-drop-hint"
+                className="border-b border-primary/40 bg-primary/10 px-3 py-1 text-xs text-primary"
+              >
+                松开即可把会话拖成分屏窗格；拖到已有副窗格上会替换该窗格的会话
+              </div>
+            )}
             {splitNotice && (
               <div className="border-b border-border/60 bg-muted/40 px-3 py-1 text-xs text-muted-foreground">
                 {splitNotice}
@@ -390,7 +469,7 @@ function WorkspaceMain({
                   type="button"
                   onClick={() => setActiveSplitPaneId(null)}
                   className={`shrink-0 rounded px-2 py-0.5 ${
-                    activeSplitPaneId === null ? 'bg-primary/10 font-medium text-primary' : 'text-muted-foreground hover:bg-accent'
+                    activePaneId === null ? 'bg-primary/10 font-medium text-primary' : 'text-muted-foreground hover:bg-accent'
                   }`}
                 >
                   主窗格
@@ -401,7 +480,7 @@ function WorkspaceMain({
                     type="button"
                     onClick={() => setActiveSplitPaneId(pane.paneId)}
                     className={`max-w-40 shrink-0 truncate rounded px-2 py-0.5 ${
-                      activeSplitPaneId === pane.paneId ? 'bg-primary/10 font-medium text-primary' : 'text-muted-foreground hover:bg-accent'
+                      activePaneId === pane.paneId ? 'bg-primary/10 font-medium text-primary' : 'text-muted-foreground hover:bg-accent'
                     }`}
                     title={pane.summary}
                   >
@@ -410,11 +489,13 @@ function WorkspaceMain({
                 ))}
               </div>
             )}
-            <div className="flex h-full min-h-0">
+            <div ref={splitContainerRef} className="flex h-full min-h-0">
               <div
                 data-split-primary="true"
                 onDragOver={handlePaneDragOver}
-                className={`min-h-0 min-w-0 flex-col ${isNarrowScreen && !is_simple_mode && activeSplitPaneId !== null ? 'hidden' : 'flex flex-1'}`}
+                className={`min-h-0 min-w-0 flex-col ${
+                  isNarrowScreen && !is_simple_mode && activePaneId !== null ? 'hidden' : 'flex flex-1'
+                } ${isSessionDragOver && !isNarrowScreen && !is_simple_mode ? 'outline outline-2 -outline-offset-2 outline-primary/50' : ''}`}
               >
                 <WorkspaceErrorBoundary showDetails>
                   <ChatInterface
@@ -447,9 +528,12 @@ function WorkspaceMain({
                   onDrop={(event) => handlePaneDrop(event, pane.paneId)}
                   className={`min-h-0 shrink-0 ${
                     isNarrowScreen
-                      ? (activeSplitPaneId === pane.paneId ? 'flex flex-1' : 'hidden')
+                      ? (activePaneId === pane.paneId ? 'flex flex-1' : 'hidden')
                       : 'flex'
                   }`}
+                  // 宽度必须给这个 flex item 本身：之前写在内部子 div 上，百分比相对
+                  // 自动宽度的外层解析不出来，副窗格会撑满整行把主窗格挤成 0 宽。
+                  style={isNarrowScreen ? undefined : { width: `${pane.widthPercent}%`, minWidth: 240, maxWidth: '70%' }}
                 >
                   {!isNarrowScreen && (
                     <div
@@ -460,10 +544,7 @@ function WorkspaceMain({
                       className="w-1 cursor-col-resize bg-border/50 hover:bg-primary/40"
                     />
                   )}
-                  <div
-                    className={isNarrowScreen ? 'flex min-h-0 w-full flex-1 flex-col' : 'flex min-h-0 flex-col'}
-                    style={isNarrowScreen ? undefined : { width: `${pane.widthPercent}%`, minWidth: 240, maxWidth: '70%' }}
-                  >
+                  <div className="flex min-h-0 min-w-0 w-full flex-1 flex-col">
                     <div className="flex items-center justify-between gap-2 border-b border-border/60 bg-muted/40 px-2 py-1 text-xs">
                       <span className="truncate font-medium text-foreground" title={pane.summary}>{pane.summary}</span>
                       <button

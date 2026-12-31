@@ -23,6 +23,7 @@
     "exitFullscreen": "退出全屏",
     "fullscreen": "全屏",
     "close": "关闭",
+    "dragToResize": "拖动调整宽度",
     "previewMarkdown": "预览 Markdown",
     "editMarkdown": "编辑 Markdown",
     "previewHtml": "在新标签页中预览 HTML"

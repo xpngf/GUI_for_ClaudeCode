@@ -77,12 +77,22 @@ export default function AppearanceSettingsTab({
 
       <SettingsSection title="青岛四季">
         <SettingsCard>
-          <SettingsRow label="季节点缀" description="仅在新会话显示。换季时枝叶生长一次，换景时保持原样。">
-            <SettingsToggle ariaLabel="季节点缀" checked={coast.preferences.enabled}
+          <SettingsRow label="新会话风景" description="仅在新会话显示。四季风景由 AI 生成，保存在本机。">
+            <SettingsToggle ariaLabel="新会话风景" checked={coast.preferences.enabled}
               onChange={enabled => coast.update({ enabled })} />
           </SettingsRow>
           {coast.preferences.enabled && (
             <>
+              <figure className="relative mx-4 overflow-hidden rounded-lg bg-background">
+                <div
+                  className="coast-preview h-36 bg-cover bg-center"
+                  style={{ backgroundImage: `url("${coast.landscapeUrl}")` }}
+                  aria-hidden="true"
+                />
+                <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-4 pb-3 pt-8 text-sm font-medium text-white">
+                  {coast.scenes[coast.scene]} · {coast.seasons[coast.season]}季
+                </figcaption>
+              </figure>
               <SettingsRow label="背景风景" description="每日换景按本地日期轮换，也可以固定一处。">
                 <select aria-label="背景风景" className="w-36 rounded-lg border border-input bg-card p-2 text-sm"
                   value={coast.preferences.scene}

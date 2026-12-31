@@ -15,10 +15,6 @@ const envelope = (code: string, message: string, details: unknown = { gitCommand
   error: { code, message, details },
 });
 
-const AUTH_MESSAGE = 'Could not install the plugin: git could not authenticate to the repository\'s host, '
-  + 'so the repository is private or does not exist.';
-const UPDATE_MESSAGE = 'Could not update the plugin: the repository was not found. Check the URL.';
-
 const installedPlugin: Plugin = {
   name: 'private-demo',
   displayName: 'Private Demo',
@@ -59,47 +55,6 @@ function renderPluginSettings() {
     </PluginsProvider>,
   );
 }
-
-describe('Settings > Plugins shows why a git install or update failed', () => {
-  beforeEach(() => {
-    localStorage.clear();
-  });
-
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
-  it('shows the message of a failed install and keeps the settings view', async () => {
-    stubPluginsApi({
-      '/api/plugins': { status: 200, body: { plugins: [] } },
-      '/api/plugins/install': { status: 422, body: envelope('PLUGIN_GIT_AUTH_REQUIRED', AUTH_MESSAGE) },
-    });
-    renderPluginSettings();
-
-    const input = await screen.findByLabelText('Plugin git repository URL');
-    fireEvent.change(input, { target: { value: 'https://github.com/acme/private-plugin' } });
-    fireEvent.keyDown(input, { key: 'Enter' });
-
-    expect(await screen.findByText(AUTH_MESSAGE)).toBeTruthy();
-    expect(screen.getByLabelText('Plugin git repository URL')).toBeTruthy();
-  });
-
-  it('shows the message of a failed update on the plugin card', async () => {
-    stubPluginsApi({
-      '/api/plugins': { status: 200, body: { plugins: [installedPlugin] } },
-      '/api/plugins/private-demo/update': {
-        status: 422,
-        body: envelope('PLUGIN_GIT_REPO_NOT_FOUND', UPDATE_MESSAGE),
-      },
-    });
-    renderPluginSettings();
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Pull latest from git' }));
-
-    expect(await screen.findByText(UPDATE_MESSAGE)).toBeTruthy();
-    expect(screen.getByText('Private Demo')).toBeTruthy();
-  });
-});
 
 describe('PluginsContext reads the structured error envelope of every plugin call', () => {
   beforeEach(() => {

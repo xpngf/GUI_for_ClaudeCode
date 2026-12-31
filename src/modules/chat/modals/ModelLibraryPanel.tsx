@@ -183,7 +183,7 @@ export default function ModelLibraryPanel({
       return;
     }
     if (/\s/.test(normalizedId)) {
-      setError('模型 ID 不能包含空格。');
+      setError(t('chat:modelLibrary.modelIdSpacesError', 'Model ID cannot contain spaces.'));
       return;
     }
 
@@ -246,9 +246,11 @@ export default function ModelLibraryPanel({
               <Plus className="h-4 w-4" />
             </span>
             <div>
-              <p className="text-base font-semibold tracking-tight text-foreground">模型库</p>
+              <p className="text-base font-semibold tracking-tight text-foreground">
+                {t('chat:modelLibrary.title', 'Model library')}
+              </p>
               <p className="text-xs leading-5 text-muted-foreground">
-                添加你的供应商支持的模型 ID。内置模型保持锁定。
+                {t('chat:modelLibrary.description', 'Add the model IDs your provider supports. Built-in models stay locked.')}
               </p>
             </div>
           </div>
@@ -311,33 +313,33 @@ export default function ModelLibraryPanel({
           </div>
 
           <label className="mt-4 block text-xs font-semibold text-foreground" htmlFor="custom-model-name">
-            Model name
+            {t('chat:modelLibrary.modelName', 'Model name')}
           </label>
           <Input
             id="custom-model-name"
             value={model}
             onChange={(event) => setModel(event.target.value)}
             maxLength={80}
-            placeholder="例如 GPT-5.5 Pro"
+            placeholder={t('chat:modelLibrary.modelNamePlaceholder', 'e.g. GPT-5.5 Pro')}
             autoComplete="off"
             className="mt-1.5 h-10 rounded-xl bg-background"
           />
 
           <label className="mt-4 block text-xs font-semibold text-foreground" htmlFor="custom-model-id">
-            模型 ID
+            {t('chat:modelLibrary.modelId', 'Model ID')}
           </label>
           <Input
             id="custom-model-id"
             value={modelId}
             onChange={(event) => setModelId(event.target.value)}
             maxLength={200}
-            placeholder="例如 gpt-5.5-pro"
+            placeholder={t('chat:modelLibrary.modelIdPlaceholder', 'e.g. gpt-5.5-pro')}
             autoComplete="off"
             spellCheck={false}
             className="mt-1.5 h-10 rounded-xl bg-background font-mono"
           />
           <p className="mt-1.5 text-[11px] leading-4 text-muted-foreground">
-            Use the exact identifier accepted by the provider CLI. IDs cannot contain spaces.
+            {t('chat:modelLibrary.modelIdHint', 'Use the exact identifier accepted by the provider CLI. IDs cannot contain spaces.')}
           </p>
 
           {providerEffortLevels.length > 0 && (

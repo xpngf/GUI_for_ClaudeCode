@@ -5,6 +5,7 @@ import type { ComponentProps } from 'react';
 import type { TFunction } from 'i18next';
 import { test, vi } from 'vitest';
 
+import { i18n } from '@/modules/i18n';
 import SessionOptions from '@/modules/sidebar/SessionOptions';
 
 vi.mock('@/shared/api', () => ({
@@ -21,7 +22,8 @@ vi.mock('@/shared/api', () => ({
   },
 }));
 
-const t = ((key: string) => key) as TFunction;
+// 界面文案走真实的英文侧栏翻译，断言对应当前产品文案。
+const t = i18n.getFixedT('en', 'sidebar') as TFunction;
 const noop = () => {};
 
 const optionsProps = (
@@ -54,8 +56,8 @@ test('the desktop menu offers archive and delete as separate items', async () =>
   render(<SessionOptions {...optionsProps()} />);
   await openMenu();
 
-  const archive = screen.getByRole('menuitem', { name: /Archive session/ });
-  const remove = screen.getByRole('menuitem', { name: /Delete session/ });
+  const archive = screen.getByRole('menuitem', { name: /Archive Session/ });
+  const remove = screen.getByRole('menuitem', { name: /Delete Session/ });
   assert.equal(screen.queryByRole('menuitem', { name: /Archive or delete/ }), null);
   // Only delete is styled as destructive.
   assert.ok(!/red/.test(archive.className));
@@ -68,12 +70,12 @@ test('archive archives directly and delete asks for the permanent delete', async
   render(<SessionOptions {...optionsProps({ onArchiveSession, onDeleteSession })} />);
 
   await openMenu();
-  fireEvent.click(screen.getByRole('menuitem', { name: /Archive session/ }));
+  fireEvent.click(screen.getByRole('menuitem', { name: /Archive Session/ }));
   assert.deepEqual(onArchiveSession.mock.calls, [['session-1']]);
   assert.equal(onDeleteSession.mock.calls.length, 0);
 
   await openMenu();
-  fireEvent.click(screen.getByRole('menuitem', { name: /Delete session/ }));
+  fireEvent.click(screen.getByRole('menuitem', { name: /Delete Session/ }));
   assert.deepEqual(onDeleteSession.mock.calls, [['session-1', 'Session one']]);
   assert.equal(onArchiveSession.mock.calls.length, 1);
 });
@@ -82,6 +84,6 @@ test('a running session offers neither archive nor delete', async () => {
   render(<SessionOptions {...optionsProps({ isProcessing: true })} />);
   await openMenu();
 
-  assert.equal(screen.queryByRole('menuitem', { name: /Archive session/ }), null);
-  assert.equal(screen.queryByRole('menuitem', { name: /Delete session/ }), null);
+  assert.equal(screen.queryByRole('menuitem', { name: /Archive Session/ }), null);
+  assert.equal(screen.queryByRole('menuitem', { name: /Delete Session/ }), null);
 });

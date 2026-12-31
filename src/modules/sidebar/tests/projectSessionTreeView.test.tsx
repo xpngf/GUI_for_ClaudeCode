@@ -70,9 +70,9 @@ test.each([root, leaf])('the mobile fork tree archives $id without selecting or 
   })} />);
 
   await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name: `Session options for ${session.summary}` }));
+    fireEvent.click(screen.getByRole('button', { name: `sessions.sessionOptionsFor ${session.summary}` }));
   });
-  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Archive session' }));
+  fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'sessions.archiveSession' }));
 
   assert.deepEqual(onArchiveSession.mock.calls, [[session.id]]);
   assert.equal(onDeleteSession.mock.calls.length, 0);
@@ -132,7 +132,7 @@ test('an off-page source is shown once, and a newly selected fork opens its coll
   const fork = { ...leaf, forkAncestors: [child, root] };
   rerender(<SidebarProjectSessions {...initial} sessions={[fork]} selectedSession={fork} hasMoreSessions />);
   assert.deepEqual(rowIds(container), ['root', 'child', 'leaf']);
-  const loadMore = screen.getByRole('button', { name: 'Load more sessions' });
+  const loadMore = screen.getByRole('button', { name: 'sessions.loadMore' });
   assert.ok(loadMore);
 });
 

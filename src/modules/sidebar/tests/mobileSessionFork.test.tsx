@@ -5,6 +5,7 @@ import type { ComponentProps } from 'react';
 import type { TFunction } from 'i18next';
 import { test, vi } from 'vitest';
 
+import { i18n } from '@/modules/i18n';
 import SidebarSessionItem from '@/modules/sidebar/SidebarSessionItem';
 import type { LLMProvider, Project, SessionWithProvider } from '@/shared/types';
 
@@ -48,7 +49,8 @@ const SESSION: SessionWithProvider = {
   __provider: 'claude',
   __projectId: PROJECT.projectId,
 };
-const t = ((key: string) => key) as TFunction;
+// 界面文案走真实的英文侧栏翻译，断言对应当前产品文案。
+const t = i18n.getFixedT('en', 'sidebar') as TFunction;
 const noop = () => {};
 
 const rowProps = (
@@ -91,9 +93,9 @@ test.each<LLMProvider>(['claude', 'codex'])('mobile offers a fork for a supporte
   const sheet = await openOptions();
 
   assert.ok(sheet.getByRole('button', { name: /Fork session/ }));
-  assert.ok(sheet.getByRole('button', { name: 'Rename session' }));
-  assert.ok(sheet.getByRole('button', { name: 'Archive session' }));
-  assert.ok(sheet.getByRole('button', { name: 'Delete session' }));
+  assert.ok(sheet.getByRole('button', { name: 'Rename Session' }));
+  assert.ok(sheet.getByRole('button', { name: 'Archive Session' }));
+  assert.ok(sheet.getByRole('button', { name: 'Delete Session' }));
 });
 
 test('mobile archive and delete are separate actions with their own handlers', async () => {
@@ -102,7 +104,7 @@ test('mobile archive and delete are separate actions with their own handlers', a
   const { unmount } = render(<SidebarSessionItem {...rowProps({ onArchiveSession, onDeleteSession })} />);
   let sheet = await openOptions();
 
-  fireEvent.click(sheet.getByRole('button', { name: 'Archive session' }));
+  fireEvent.click(sheet.getByRole('button', { name: 'Archive Session' }));
   assert.deepEqual(onArchiveSession.mock.calls, [[SESSION.id]]);
   assert.equal(onDeleteSession.mock.calls.length, 0);
   assert.equal(screen.queryByRole('dialog'), null);
@@ -110,7 +112,7 @@ test('mobile archive and delete are separate actions with their own handlers', a
 
   render(<SidebarSessionItem {...rowProps({ onArchiveSession, onDeleteSession })} />);
   sheet = await openOptions();
-  fireEvent.click(sheet.getByRole('button', { name: 'Delete session' }));
+  fireEvent.click(sheet.getByRole('button', { name: 'Delete Session' }));
   assert.deepEqual(onDeleteSession.mock.calls, [[SESSION.id, 'Session one']]);
   assert.equal(onArchiveSession.mock.calls.length, 1);
 });
@@ -119,8 +121,8 @@ test('mobile withholds archive and delete while the session is running', async (
   render(<SidebarSessionItem {...rowProps({ isProcessing: true })} />);
   const sheet = await openOptions();
 
-  assert.equal(sheet.queryByRole('button', { name: 'Archive session' }), null);
-  assert.equal(sheet.queryByRole('button', { name: 'Delete session' }), null);
+  assert.equal(sheet.queryByRole('button', { name: 'Archive Session' }), null);
+  assert.equal(sheet.queryByRole('button', { name: 'Delete Session' }), null);
 });
 
 test('forking from the mobile sheet passes the owning session once and dismisses the sheet', async () => {

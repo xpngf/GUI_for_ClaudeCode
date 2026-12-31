@@ -399,6 +399,7 @@
       "stopped": "无结果"
     },
     "stoppedHint": "本次运行已结束，但此工作流尚未返回结果",
+    "agentStoppedHint": "运行结束时这个子代理还没有回报",
     "phases": "阶段",
     "agents": "智能体",
     "agentsFinished_one": "{{count}} 个智能体中已有 {{finished}} 个完成",

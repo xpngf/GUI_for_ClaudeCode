@@ -148,8 +148,14 @@ export default function SessionOptions({
         <>
         <SessionPinButton sessionId={sessionId} sessionName={sessionName} t={t} />
         <ActionMenu
-          label={t('sessions.sessionOptions')}
-          ariaLabel={t('sessions.sessionOptions')}
+          label={t('sessions.sessionOptionsFor', {
+            session: sessionName,
+            defaultValue: `Session options for ${sessionName}`,
+          })}
+          ariaLabel={t('sessions.sessionOptionsFor', {
+            session: sessionName,
+            defaultValue: `Session options for ${sessionName}`,
+          })}
           icon={MoreHorizontal}
           iconOnly
           portal

@@ -14,6 +14,12 @@ import type {
   ProviderModelsDefinition,
 } from '@/shared/types';
 
+// 本机产品只启用 Claude；这些用例覆盖多提供商的模型库标签页，测试中放开全部提供商。
+vi.mock('@/shared/enabledProviders', () => ({
+  ENABLED_PROVIDERS: ['claude', 'codex', 'cursor', 'opencode'],
+  is_provider_enabled: (provider: string) => ['claude', 'codex', 'cursor', 'opencode'].includes(provider),
+}));
+
 /**
  * #1513: a provider pointed at a gateway can be restricted to its custom
  * models. The server owns the filtering; these tests pin the client half: the

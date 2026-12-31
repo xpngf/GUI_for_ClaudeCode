@@ -261,7 +261,10 @@ function SidebarSessionItem({
               <SessionPinButton sessionId={session.id} sessionName={sessionView.sessionName} t={t} />
               <button
                 type="button"
-                aria-label={t('sessions.sessionOptions')}
+                aria-label={t('sessions.sessionOptionsFor', {
+                  session: sessionView.sessionName,
+                  defaultValue: `Session options for ${sessionView.sessionName}`,
+                })}
                 aria-haspopup="dialog"
                 aria-expanded={isMobileOptionsOpen}
                 className={cn(
